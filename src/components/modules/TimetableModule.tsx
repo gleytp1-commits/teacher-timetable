@@ -10,7 +10,6 @@ import {
   GripVertical,
   ArrowRightLeft,
   Pencil,
-  Info,
   User,
   MapPin,
   Coffee,
@@ -20,9 +19,11 @@ import {
   ShieldAlert,
   ShieldCheck,
   Users,
+  CalendarDays,
+  Sparkles,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -43,18 +44,18 @@ import {
   type TimetableEntry,
 } from '@/types/timetable';
 
-// Traditional Thai day colors for instant visual scanning
+// Refined modern Thai day palette
 const DAY_STYLE_MAP: Record<
   number,
-  { accent: string; bg: string; text: string; pillBg: string }
+  { dot: string; badgeBg: string; badgeText: string; rowHover: string }
 > = {
-  1: { accent: '#eab308', bg: 'bg-yellow-50/70', text: 'text-yellow-900', pillBg: 'bg-yellow-100 text-yellow-800' }, // จันทร์
-  2: { accent: '#ec4899', bg: 'bg-pink-50/70', text: 'text-pink-900', pillBg: 'bg-pink-100 text-pink-800' }, // อังคาร
-  3: { accent: '#10b981', bg: 'bg-emerald-50/70', text: 'text-emerald-900', pillBg: 'bg-emerald-100 text-emerald-800' }, // พุธ
-  4: { accent: '#f97316', bg: 'bg-orange-50/70', text: 'text-orange-900', pillBg: 'bg-orange-100 text-orange-800' }, // พฤหัสบดี
-  5: { accent: '#0ea5e9', bg: 'bg-sky-50/70', text: 'text-sky-900', pillBg: 'bg-sky-100 text-sky-800' }, // ศุกร์
-  6: { accent: '#8b5cf6', bg: 'bg-violet-50/70', text: 'text-violet-900', pillBg: 'bg-violet-100 text-violet-800' }, // เสาร์
-  7: { accent: '#ef4444', bg: 'bg-red-50/70', text: 'text-red-900', pillBg: 'bg-red-100 text-red-800' }, // อาทิตย์
+  1: { dot: '#eab308', badgeBg: 'bg-amber-50', badgeText: 'text-amber-800', rowHover: 'hover:bg-amber-50/20' },
+  2: { dot: '#ec4899', badgeBg: 'bg-pink-50', badgeText: 'text-pink-800', rowHover: 'hover:bg-pink-50/20' },
+  3: { dot: '#10b981', badgeBg: 'bg-emerald-50', badgeText: 'text-emerald-800', rowHover: 'hover:bg-emerald-50/20' },
+  4: { dot: '#f97316', badgeBg: 'bg-orange-50', badgeText: 'text-orange-800', rowHover: 'hover:bg-orange-50/20' },
+  5: { dot: '#0ea5e9', badgeBg: 'bg-sky-50', badgeText: 'text-sky-800', rowHover: 'hover:bg-sky-50/20' },
+  6: { dot: '#8b5cf6', badgeBg: 'bg-violet-50', badgeText: 'text-violet-800', rowHover: 'hover:bg-violet-50/20' },
+  7: { dot: '#ef4444', badgeBg: 'bg-rose-50', badgeText: 'text-rose-800', rowHover: 'hover:bg-rose-50/20' },
 };
 
 interface TimetableModuleProps {
@@ -95,6 +96,8 @@ export function TimetableModule({
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>(
     teachers[0]?.id ? String(teachers[0].id) : ''
   );
+  // Click a subject in the legend strip to spotlight it on the grid
+  const [focusedSubjectId, setFocusedSubjectId] = useState<number | null>(null);
 
   // Dialog state for Add / Edit entry
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -141,15 +144,15 @@ export function TimetableModule({
     return entries;
   }, [entries, viewMode, effectiveClassroomId, effectiveTeacherId]);
 
-  // Subject summary legend for the active view
   const subjectSummary = useMemo(() => {
-    const map = new Map<number, { name: string; code: string; color: string; count: number }>();
+    const map = new Map<number, { id: number; name: string; code: string; color: string; count: number }>();
     for (const e of filteredEntries) {
       const existing = map.get(e.subjectId);
       if (existing) {
         existing.count += 1;
       } else {
         map.set(e.subjectId, {
+          id: e.subjectId,
           name: e.subjectName || '',
           code: e.subjectCode || '',
           color: e.subjectColor || '#2563eb',
@@ -163,13 +166,25 @@ export function TimetableModule({
   const currentTitle = useMemo(() => {
     if (viewMode === 'classroom') {
       const cls = classrooms.find((c) => c.id === Number(effectiveClassroomId));
-      return cls ? `ตารางเรียน ห้อง ${cls.name} (ห้อง ${cls.roomNumber})` : 'ตารางเรียน';
+      return cls ? `ตารางเรียน ${cls.name}` : 'ตารางเรียน';
     }
     if (viewMode === 'teacher') {
       const t = teachers.find((x) => x.id === Number(effectiveTeacherId));
       return t ? `ตารางสอน ${t.prefix}${t.firstName} ${t.lastName}` : 'ตารางสอนครู';
     }
-    return 'ตารางสอนรวมทุกห้องเรียน';
+    return 'ตารางสอนรวมทั้งโรงเรียน';
+  }, [viewMode, classrooms, teachers, effectiveClassroomId, effectiveTeacherId]);
+
+  const currentSubtitle = useMemo(() => {
+    if (viewMode === 'classroom') {
+      const cls = classrooms.find((c) => c.id === Number(effectiveClassroomId));
+      return cls ? `${cls.gradeLevel} • ห้องประจำ ${cls.roomNumber} (${cls.building})` : '';
+    }
+    if (viewMode === 'teacher') {
+      const t = teachers.find((x) => x.id === Number(effectiveTeacherId));
+      return t ? `กลุ่มสาระฯ ${t.department} • เกณฑ์สูงสุด ${t.maxPeriodsPerWeek} คาบ/สัปดาห์` : '';
+    }
+    return `${classrooms.length} ห้องเรียน • ${teachers.length} ครูผู้สอน`;
   }, [viewMode, classrooms, teachers, effectiveClassroomId, effectiveTeacherId]);
 
   function openAddDialog(dayOfWeek: number, timeSlotId: number) {
@@ -344,362 +359,428 @@ export function TimetableModule({
 
   return (
     <div className="space-y-4">
-      {/* Toolbar */}
-      <Card className="no-print border-slate-200/80 shadow-xs">
-        <CardContent className="flex flex-wrap items-end justify-between gap-4 p-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <div>
-              <Label className="mb-1.5 block text-xs font-medium text-muted-foreground">มุมมองตาราง</Label>
-              <div className="inline-flex rounded-lg border bg-slate-100 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setViewMode('classroom')}
-                  className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
-                    viewMode === 'classroom'
-                      ? 'bg-white text-blue-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  ตามห้องเรียน
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('teacher')}
-                  className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
-                    viewMode === 'teacher'
-                      ? 'bg-white text-blue-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  ตามครูผู้สอน
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('all')}
-                  className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition ${
-                    viewMode === 'all'
-                      ? 'bg-white text-blue-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  ดูทั้งหมด
-                </button>
-              </div>
+      {/* Modern Floating Control Bar */}
+      <div className="no-print rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          {/* Left: View Switcher + Entity Picker */}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="inline-flex rounded-xl bg-slate-100/90 p-1">
+              {(
+                [
+                  { id: 'classroom', label: 'ห้องเรียน', icon: GraduationCap },
+                  { id: 'teacher', label: 'ครูผู้สอน', icon: User },
+                  { id: 'all', label: 'ทั้งหมด', icon: CalendarDays },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon;
+                const active = viewMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setViewMode(tab.id);
+                      setFocusedSubjectId(null);
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all ${
+                      active
+                        ? 'bg-white text-blue-700 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
 
             {viewMode === 'classroom' && (
-              <div className="min-w-[190px]">
-                <Label className="mb-1.5 block text-xs font-medium text-muted-foreground">เลือกห้องเรียน</Label>
-                <Select value={effectiveClassroomId} onChange={(e) => setSelectedClassroomId(e.target.value)}>
-                  {classrooms.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name} (ห้อง {c.roomNumber})
-                    </option>
-                  ))}
-                </Select>
-              </div>
+              <Select
+                value={effectiveClassroomId}
+                onChange={(e) => {
+                  setSelectedClassroomId(e.target.value);
+                  setFocusedSubjectId(null);
+                }}
+                className="h-9 w-auto min-w-[190px] rounded-xl border-slate-200 bg-slate-50/70 font-medium"
+              >
+                {classrooms.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    ห้อง {c.name} (ห้อง {c.roomNumber})
+                  </option>
+                ))}
+              </Select>
             )}
 
             {viewMode === 'teacher' && (
-              <div className="min-w-[230px]">
-                <Label className="mb-1.5 block text-xs font-medium text-muted-foreground">เลือกครูผู้สอน</Label>
-                <Select value={effectiveTeacherId} onChange={(e) => setSelectedTeacherId(e.target.value)}>
-                  {teachers.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.prefix}
-                      {t.firstName} {t.lastName} ({t.department})
-                    </option>
-                  ))}
-                </Select>
-              </div>
+              <Select
+                value={effectiveTeacherId}
+                onChange={(e) => {
+                  setSelectedTeacherId(e.target.value);
+                  setFocusedSubjectId(null);
+                }}
+                className="h-9 w-auto min-w-[230px] rounded-xl border-slate-200 bg-slate-50/70 font-medium"
+              >
+                {teachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.prefix}
+                    {t.firstName} {t.lastName} ({t.department})
+                  </option>
+                ))}
+              </Select>
             )}
           </div>
 
+          {/* Right: Action Buttons */}
           <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
+              className="rounded-xl bg-blue-600 px-4 shadow-xs hover:bg-blue-700"
               onClick={() => openAddDialog(workingDays[0]?.id || 1, nonBreakSlots[0]?.id || 0)}
             >
               <Plus className="h-4 w-4" />
               เพิ่มคาบสอน
             </Button>
+
             <Button
               variant={highlightedCellKeys.size > 0 ? 'destructive' : 'outline'}
               size="sm"
+              className="rounded-xl"
               onClick={handleScanWholeSchool}
               disabled={scanningSchool}
             >
               {highlightedCellKeys.size > 0 ? (
                 <ShieldAlert className="h-4 w-4" />
               ) : (
-                <ShieldCheck className="h-4 w-4 text-blue-600" />
+                <ShieldCheck className="h-4 w-4 text-emerald-600" />
               )}
-              {scanningSchool ? 'กำลังตรวจสอบ...' : 'ตรวจสอบตารางสอนทั้งหมด'}
+              {scanningSchool ? 'กำลังตรวจ...' : 'ตรวจตารางชน'}
               {schoolReport && schoolReport.totalConflicts > 0 && (
-                <span className="ml-1 rounded-full bg-white px-1.5 py-0.2 text-[10px] font-bold text-destructive">
+                <span className="ml-1 rounded-full bg-white px-1.5 text-[10px] font-bold text-destructive">
                   {schoolReport.totalConflicts}
                 </span>
               )}
             </Button>
+
             {highlightedCellKeys.size > 0 && (
-              <Button variant="ghost" size="sm" onClick={clearConflictHighlights} className="text-xs text-rose-600">
-                ล้างไฮไลต์สีแดง
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearConflictHighlights}
+                className="rounded-xl text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+              >
+                <X className="h-3.5 w-3.5" />
+                ล้างสีแดง
               </Button>
             )}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                onExportExcel({
-                  classroomId: viewMode === 'classroom' ? Number(effectiveClassroomId) : undefined,
-                  teacherId: viewMode === 'teacher' ? Number(effectiveTeacherId) : undefined,
-                  title: currentTitle,
-                })
-              }
-            >
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-              ส่งออก Excel
-            </Button>
-            <Button variant="outline" size="sm" onClick={onExportPdf}>
-              <FileDown className="h-4 w-4 text-rose-600" />
-              บันทึก PDF
-            </Button>
-            <Button variant="outline" size="sm" onClick={onPrint}>
-              <Printer className="h-4 w-4 text-blue-600" />
-              พิมพ์
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
 
-      {/* Hint bar */}
-      <div className="no-print flex items-center justify-between gap-2 rounded-lg border border-blue-200/80 bg-blue-50/70 px-3.5 py-2 text-xs text-blue-800">
-        <div className="flex items-center gap-2">
-          <Info className="h-4 w-4 shrink-0 text-blue-600" />
-          <span>
-            คลิกช่องว่างเพื่อเพิ่มรายวิชา • คลิกการ์ดเพื่อแก้ไข/ลบ • ลากวาง (Drag &amp; Drop) เพื่อย้ายหรือสลับคาบเรียน
-          </span>
+            <div className="mx-0.5 hidden h-5 w-px bg-slate-200 sm:block" />
+
+            <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50/60 p-0.5">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 rounded-lg px-2.5 text-xs hover:bg-white"
+                onClick={() =>
+                  onExportExcel({
+                    classroomId: viewMode === 'classroom' ? Number(effectiveClassroomId) : undefined,
+                    teacherId: viewMode === 'teacher' ? Number(effectiveTeacherId) : undefined,
+                    title: currentTitle,
+                  })
+                }
+                title="ส่งออกเป็นไฟล์ Excel"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                Excel
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 rounded-lg px-2.5 text-xs hover:bg-white"
+                onClick={onExportPdf}
+                title="บันทึกเป็นไฟล์ PDF"
+              >
+                <FileDown className="h-3.5 w-3.5 text-rose-600" />
+                PDF
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 rounded-lg px-2.5 text-xs hover:bg-white"
+                onClick={onPrint}
+                title="พิมพ์ตารางสอน"
+              >
+                <Printer className="h-3.5 w-3.5 text-blue-600" />
+                พิมพ์
+              </Button>
+            </div>
+          </div>
         </div>
-        <Badge variant="secondary" className="shrink-0 bg-white text-blue-700">
-          รวม {filteredEntries.length} คาบ/สัปดาห์
-        </Badge>
       </div>
 
-      {/* Timetable Grid Card (Printable) */}
-      <Card className="print-full-width overflow-hidden border-slate-200 shadow-sm">
-        <CardHeader className="border-b bg-gradient-to-r from-slate-50 via-white to-slate-50 py-4 text-center">
-          <CardTitle className="text-xl font-bold tracking-tight text-slate-900">{currentTitle}</CardTitle>
-          <p className="text-xs font-medium text-slate-500">
-            {settings.schoolName} • {activeSemester?.name || 'ภาคเรียนที่ 1'} ปีการศึกษา {activeYear?.year || '-'}
-          </p>
-        </CardHeader>
+      {/* Main Timetable Canvas */}
+      <div className="print-full-width overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+        {/* Clean Modern Title Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-50/80 via-white to-blue-50/40 px-6 py-4">
+          <div className="flex items-center gap-3.5">
+            <div className="no-print flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600/10 text-blue-600">
+              <CalendarDays className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-bold tracking-tight text-slate-900">{currentTitle}</h2>
+                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
+                  {filteredEntries.length} คาบ/สัปดาห์
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-500">
+                {settings.schoolName} • {activeSemester?.name || 'ภาคเรียนที่ 1'} ปีการศึกษา {activeYear?.year || '-'}
+                {currentSubtitle ? ` • ${currentSubtitle}` : ''}
+              </p>
+            </div>
+          </div>
 
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                {/* Row 1: วัน | คาบ 1 | คาบ 2 | ... */}
-                <tr className="bg-slate-800 text-white">
-                  <th className="w-28 border-r border-slate-700 px-3 py-3 text-center text-xs font-bold uppercase tracking-wider">
-                    วัน / คาบ
-                  </th>
-                  {timeSlots.map((slot) => (
-                    <th
-                      key={slot.id}
-                      className={`border-r border-slate-700 px-2.5 py-3 text-center font-bold last:border-r-0 ${
-                        slot.isBreak
-                          ? 'w-20 min-w-[76px] bg-amber-600/95 text-amber-50'
-                          : 'min-w-[148px] text-sm'
+          <div className="no-print flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white px-3 py-1 text-[11px] text-slate-500">
+            <Sparkles className="h-3.5 w-3.5 text-blue-500" />
+            <span>คลิกช่องว่างเพื่อเพิ่ม • คลิกการ์ดเพื่อแก้ไข • ลากวางเพื่อย้าย/สลับคาบ</span>
+          </div>
+        </div>
+
+        {/* Modern Airy Grid */}
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              {/* Row 1: Period Names */}
+              <tr className="border-b border-slate-200/80 bg-slate-50/90">
+                <th className="w-28 border-r border-slate-200/70 px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                  วัน / คาบ
+                </th>
+                {timeSlots.map((slot) => (
+                  <th
+                    key={slot.id}
+                    className={`border-r border-slate-200/70 px-3 py-3 text-center last:border-r-0 ${
+                      slot.isBreak
+                        ? 'w-[76px] min-w-[76px] bg-amber-50/60'
+                        : 'min-w-[152px]'
+                    }`}
+                  >
+                    <div
+                      className={`inline-flex items-center justify-center gap-1.5 text-sm font-bold ${
+                        slot.isBreak ? 'text-amber-700' : 'text-slate-800'
                       }`}
                     >
-                      <div className="flex items-center justify-center gap-1.5">
-                        {slot.isBreak && <Coffee className="h-3.5 w-3.5" />}
-                        <span>{slot.name}</span>
-                      </div>
-                    </th>
-                  ))}
-                </tr>
+                      {slot.isBreak && <Coffee className="h-3.5 w-3.5" />}
+                      <span>{slot.name}</span>
+                    </div>
+                  </th>
+                ))}
+              </tr>
 
-                {/* Row 2: เวลา | 08:30-09:30 | ... */}
-                <tr className="border-b-2 border-slate-200 bg-slate-100/90 text-slate-700">
-                  <th className="border-r border-slate-200 px-3 py-2 text-center text-xs font-semibold text-slate-500">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5" />
-                      เวลา
+              {/* Row 2: Time Ranges */}
+              <tr className="border-b border-slate-200 bg-white">
+                <th className="border-r border-slate-200/70 px-4 py-2 text-left text-[11px] font-medium text-slate-400">
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-3 w-3" />
+                    เวลาเรียน
+                  </span>
+                </th>
+                {timeSlots.map((slot) => (
+                  <th
+                    key={`time-${slot.id}`}
+                    className={`border-r border-slate-200/70 px-2 py-2 text-center last:border-r-0 ${
+                      slot.isBreak ? 'bg-amber-50/40' : ''
+                    }`}
+                  >
+                    <span
+                      className={`inline-block rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                        slot.isBreak
+                          ? 'bg-amber-100/70 text-amber-800'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {slot.startTime}–{slot.endTime}
                     </span>
                   </th>
-                  {timeSlots.map((slot) => (
-                    <th
-                      key={`time-${slot.id}`}
-                      className={`border-r border-slate-200 px-2 py-2 text-center font-mono text-xs font-semibold tabular-nums last:border-r-0 ${
-                        slot.isBreak ? 'bg-amber-50 text-amber-800' : 'text-slate-600'
-                      }`}
-                    >
-                      {slot.startTime} - {slot.endTime}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
+                ))}
+              </tr>
+            </thead>
 
-              <tbody className="divide-y divide-slate-200">
-                {workingDays.map((day, dayIndex) => {
-                  const dayStyle = DAY_STYLE_MAP[day.id] || DAY_STYLE_MAP[1];
-                  const dayCount = filteredEntries.filter((e) => e.dayOfWeek === day.id).length;
+            <tbody className="divide-y divide-slate-100">
+              {workingDays.map((day, dayIndex) => {
+                const dayStyle = DAY_STYLE_MAP[day.id] || DAY_STYLE_MAP[1];
+                const dayCount = filteredEntries.filter((e) => e.dayOfWeek === day.id).length;
 
-                  return (
-                    <tr key={day.id} className="group/row">
-                      {/* Leftmost Day Column with Thai Day Color */}
-                      <td
-                        className={`border-r border-slate-200 px-3 py-4 text-center align-middle ${dayStyle.bg}`}
-                        style={{ borderLeft: `5px solid ${dayStyle.accent}` }}
-                      >
-                        <div className={`text-sm font-bold ${dayStyle.text}`}>{day.name}</div>
-                        <div className="mt-1">
-                          <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${dayStyle.pillBg}`}>
+                return (
+                  <tr key={day.id} className={`transition-colors ${dayStyle.rowHover}`}>
+                    {/* Leftmost Day Column */}
+                    <td className="border-r border-slate-200/70 bg-slate-50/40 px-4 py-3.5 align-middle">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="h-8 w-1.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: dayStyle.dot }}
+                        />
+                        <div>
+                          <div className="text-sm font-bold text-slate-800">{day.name}</div>
+                          <span
+                            className={`mt-0.5 inline-block rounded-full px-2 py-0.2 text-[10px] font-semibold ${dayStyle.badgeBg} ${dayStyle.badgeText}`}
+                          >
                             {dayCount} คาบ
                           </span>
                         </div>
-                      </td>
+                      </div>
+                    </td>
 
-                      {/* Period Cells */}
-                      {timeSlots.map((slot) => {
-                        if (slot.isBreak) {
-                          return (
-                            <td
-                              key={`${day.id}-${slot.id}`}
-                              className="border-r border-slate-200 bg-amber-50/50 px-1.5 py-3 text-center align-middle last:border-r-0"
-                            >
-                              {dayIndex === Math.floor(workingDays.length / 2) ? (
-                                <div className="flex flex-col items-center justify-center gap-1 text-amber-700/80">
-                                  <Coffee className="h-4 w-4" />
-                                  <span className="text-[11px] font-semibold leading-tight">{slot.name}</span>
-                                </div>
-                              ) : (
-                                <div className="mx-auto h-1.5 w-1.5 rounded-full bg-amber-300/70" />
-                              )}
-                            </td>
-                          );
-                        }
-
-                        const cellKey = `${day.id}-${slot.id}`;
-                        const cellEntries = filteredEntries.filter(
-                          (e) => e.dayOfWeek === day.id && e.timeSlotId === slot.id
-                        );
-                        const isOver = dragOverCell === cellKey;
-                        const isConflictCell = highlightedCellKeys.has(cellKey);
-
+                    {/* Period Cells */}
+                    {timeSlots.map((slot) => {
+                      if (slot.isBreak) {
                         return (
                           <td
-                            key={cellKey}
-                            onDragOver={(e) => {
-                              e.preventDefault();
-                              if (dragOverCell !== cellKey) setDragOverCell(cellKey);
-                            }}
-                            onDragLeave={() => {
-                              if (dragOverCell === cellKey) setDragOverCell(null);
-                            }}
-                            onDrop={(e) => {
-                              e.preventDefault();
-                              handleDropOnCell(day.id, slot.id);
-                            }}
-                            className={`h-[104px] border-r border-slate-200 p-2 align-top transition-colors last:border-r-0 ${
-                              isConflictCell
-                                ? 'bg-red-50/90 ring-2 ring-inset ring-red-500'
-                                : isOver
-                                  ? 'bg-blue-100/80 ring-2 ring-inset ring-blue-500'
-                                  : cellEntries.length > 0
-                                    ? 'bg-slate-50/40'
-                                    : 'bg-white'
-                            }`}
+                            key={`${day.id}-${slot.id}`}
+                            className="border-r border-slate-200/70 bg-amber-50/35 px-1.5 py-2 text-center align-middle last:border-r-0"
                           >
-                            <div className="flex h-full flex-col gap-2">
-                              {cellEntries.map((entry) => {
-                                const isConflictEntry = highlightedEntryIds.has(entry.id);
-                                const accentColor = isConflictEntry ? '#dc2626' : entry.subjectColor || '#2563eb';
-                                const roomLabel = entry.roomOverride || entry.roomNumber;
+                            {dayIndex === Math.floor(workingDays.length / 2) ? (
+                              <div className="flex flex-col items-center justify-center gap-1 text-amber-700/75">
+                                <Coffee className="h-4 w-4" />
+                                <span className="text-[10px] font-bold tracking-tight">{slot.name}</span>
+                              </div>
+                            ) : (
+                              <div className="mx-auto h-1.5 w-1.5 rounded-full bg-amber-300/60" />
+                            )}
+                          </td>
+                        );
+                      }
 
-                                return (
+                      const cellKey = `${day.id}-${slot.id}`;
+                      const cellEntries = filteredEntries.filter(
+                        (e) => e.dayOfWeek === day.id && e.timeSlotId === slot.id
+                      );
+                      const isOver = dragOverCell === cellKey;
+                      const isConflictCell = highlightedCellKeys.has(cellKey);
+
+                      return (
+                        <td
+                          key={cellKey}
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            if (dragOverCell !== cellKey) setDragOverCell(cellKey);
+                          }}
+                          onDragLeave={() => {
+                            if (dragOverCell === cellKey) setDragOverCell(null);
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            handleDropOnCell(day.id, slot.id);
+                          }}
+                          className={`h-[106px] border-r border-slate-100 p-2 align-top transition-all last:border-r-0 ${
+                            isConflictCell
+                              ? 'bg-red-50/90 ring-2 ring-inset ring-red-500'
+                              : isOver
+                                ? 'bg-blue-50/90 ring-2 ring-inset ring-blue-400'
+                                : 'bg-white'
+                          }`}
+                        >
+                          <div className="flex h-full flex-col gap-1.5">
+                            {cellEntries.map((entry) => {
+                              const isConflictEntry = highlightedEntryIds.has(entry.id);
+                              const accentColor = isConflictEntry ? '#dc2626' : entry.subjectColor || '#2563eb';
+                              const roomLabel = entry.roomOverride || entry.roomNumber;
+                              const isDimmed =
+                                focusedSubjectId !== null && focusedSubjectId !== entry.subjectId;
+                              const isSpotlit =
+                                focusedSubjectId !== null && focusedSubjectId === entry.subjectId;
+
+                              return (
+                                <div
+                                  key={entry.id}
+                                  draggable
+                                  onDragStart={() => setDraggingEntryId(entry.id)}
+                                  onDragEnd={() => {
+                                    setDraggingEntryId(null);
+                                    setDragOverCell(null);
+                                  }}
+                                  onClick={() => openEditDialog(entry)}
+                                  title="คลิกเพื่อแก้ไข หรือลากไปวางเพื่อย้ายคาบ"
+                                  className={`group/card relative flex h-full min-h-[88px] cursor-grab gap-2.5 overflow-hidden rounded-xl border p-2.5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md active:cursor-grabbing ${
+                                    isConflictEntry
+                                      ? 'border-red-300 bg-red-50/80 ring-1 ring-red-400'
+                                      : isSpotlit
+                                        ? 'scale-[1.01] border-blue-400 shadow-md ring-2 ring-blue-300/60'
+                                        : 'border-slate-200/70 hover:border-slate-300'
+                                  } ${isDimmed ? 'opacity-25' : 'opacity-100'}`}
+                                  style={
+                                    isConflictEntry
+                                      ? undefined
+                                      : {
+                                          backgroundColor: `${accentColor}0D`,
+                                        }
+                                  }
+                                >
+                                  {/* Sleek Rounded Left Pill Bar */}
                                   <div
-                                    key={entry.id}
-                                    draggable
-                                    onDragStart={() => setDraggingEntryId(entry.id)}
-                                    onDragEnd={() => {
-                                      setDraggingEntryId(null);
-                                      setDragOverCell(null);
-                                    }}
-                                    onClick={() => openEditDialog(entry)}
-                                    title="คลิกเพื่อแก้ไข หรือลากไปวางเพื่อย้ายคาบ"
-                                    className={`group/card relative flex h-full min-h-[86px] cursor-grab flex-col justify-between overflow-hidden rounded-xl border p-2.5 text-left shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md active:cursor-grabbing ${
-                                      isConflictEntry
-                                        ? 'border-red-400 bg-red-50/60 ring-1 ring-red-400'
-                                        : 'border-slate-200/90 bg-white hover:border-slate-300'
-                                    }`}
-                                    style={{
-                                      borderTopWidth: '4px',
-                                      borderTopColor: accentColor,
-                                    }}
-                                  >
-                                    {/* Tier 1: Subject Name + Subject Code */}
+                                    className="w-1 shrink-0 rounded-full"
+                                    style={{ backgroundColor: accentColor }}
+                                  />
+
+                                  {/* Card Content */}
+                                  <div className="flex min-w-0 flex-1 flex-col justify-between">
+                                    {/* Top: Subject Name + Code / Drag icon */}
                                     <div>
                                       <div className="flex items-start justify-between gap-1">
-                                        <span className="line-clamp-1 text-[13px] font-bold leading-snug text-slate-900">
+                                        <span className="line-clamp-1 text-[13.5px] font-bold leading-snug text-slate-900">
                                           {entry.subjectName}
                                         </span>
                                         {isConflictEntry ? (
                                           <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-600" />
                                         ) : (
-                                          <GripVertical className="no-print h-3.5 w-3.5 shrink-0 text-slate-300 opacity-0 transition group-hover/card:opacity-100" />
+                                          <GripVertical className="no-print h-3.5 w-3.5 shrink-0 text-slate-400 opacity-0 transition group-hover/card:opacity-80" />
                                         )}
                                       </div>
 
                                       {entry.subjectCode && (
                                         <span
-                                          className="mt-0.5 inline-block rounded px-1.5 py-0.2 font-mono text-[10px] font-semibold"
-                                          style={{
-                                            backgroundColor: `${accentColor}16`,
-                                            color: accentColor,
-                                          }}
+                                          className="mt-0.5 inline-block font-mono text-[10.5px] font-semibold tracking-tight"
+                                          style={{ color: accentColor }}
                                         >
                                           {entry.subjectCode}
                                         </span>
                                       )}
                                     </div>
 
-                                    {/* Tier 2 & 3: Context-aware Teacher / Classroom / Room */}
-                                    <div className="mt-2 space-y-1 border-t border-slate-100 pt-1.5 text-[11px]">
+                                    {/* Bottom: Context-aware Teacher / Classroom / Room Chip */}
+                                    <div className="mt-2 flex items-center justify-between gap-1.5 text-[11px]">
                                       {viewMode === 'classroom' && (
-                                        <div className="flex items-center justify-between gap-1.5 text-slate-700">
-                                          <span className="flex min-w-0 items-center gap-1 font-medium">
+                                        <>
+                                          <span className="flex min-w-0 items-center gap-1 font-medium text-slate-700">
                                             <User className="h-3 w-3 shrink-0 text-slate-400" />
                                             <span className="truncate">{entry.teacherName}</span>
                                           </span>
                                           {roomLabel && (
-                                            <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                                            <span className="shrink-0 rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 shadow-2xs ring-1 ring-slate-200/70">
                                               {roomLabel}
                                             </span>
                                           )}
-                                        </div>
+                                        </>
                                       )}
 
                                       {viewMode === 'teacher' && (
-                                        <div className="flex items-center justify-between gap-1.5">
-                                          <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-bold text-blue-700">
+                                        <>
+                                          <span className="inline-flex items-center gap-1 rounded-md bg-white/95 px-1.5 py-0.5 text-[11px] font-bold text-blue-700 shadow-2xs ring-1 ring-blue-200/70">
                                             <GraduationCap className="h-3 w-3 shrink-0" />
                                             {entry.classroomName}
                                           </span>
                                           {roomLabel && (
                                             <span className="flex items-center gap-0.5 text-[10px] font-medium text-slate-500">
                                               <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
-                                              ห้อง {roomLabel}
+                                              {roomLabel}
                                             </span>
                                           )}
-                                        </div>
+                                        </>
                                       )}
 
                                       {viewMode === 'all' && (
-                                        <div className="space-y-0.5">
+                                        <div className="w-full space-y-0.5">
                                           <div className="flex items-center justify-between gap-1">
-                                            <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">
+                                            <span className="rounded bg-white/95 px-1.5 py-0.2 text-[10px] font-bold text-blue-700 ring-1 ring-blue-200/70">
                                               {entry.classroomName}
                                             </span>
                                             {roomLabel && (
@@ -714,57 +795,80 @@ export function TimetableModule({
                                       )}
                                     </div>
                                   </div>
-                                );
-                              })}
+                                </div>
+                              );
+                            })}
 
-                              {cellEntries.length === 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => openAddDialog(day.id, slot.id)}
-                                  className="no-print group/add flex h-full min-h-[86px] w-full flex-col items-center justify-center rounded-xl border border-dashed border-transparent text-slate-300 transition-all hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-600"
-                                >
-                                  <Plus className="h-4 w-4 opacity-40 transition group-hover/add:scale-110 group-hover/add:opacity-100" />
-                                  <span className="mt-0.5 text-[11px] font-medium opacity-0 transition group-hover/add:opacity-100">
-                                    เพิ่มคาบ
-                                  </span>
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            {cellEntries.length === 0 && (
+                              <button
+                                type="button"
+                                onClick={() => openAddDialog(day.id, slot.id)}
+                                className="no-print group/add flex h-full min-h-[88px] w-full flex-col items-center justify-center rounded-xl border border-dashed border-transparent text-slate-300 transition-all hover:border-blue-300 hover:bg-blue-50/40 hover:text-blue-600"
+                              >
+                                <Plus className="h-4 w-4 opacity-0 transition group-hover/add:scale-110 group-hover/add:opacity-100" />
+                                <span className="mt-0.5 text-[11px] font-semibold opacity-0 transition group-hover/add:opacity-100">
+                                  เพิ่มคาบ
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
 
-          {/* Subject Color Legend Footer */}
-          {subjectSummary.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 border-t bg-slate-50/70 px-4 py-3 text-xs">
-              <span className="font-semibold text-slate-500">สรุปรายวิชา:</span>
-              {subjectSummary.map((s) => (
-                <div
-                  key={s.code || s.name}
-                  className="inline-flex items-center gap-1.5 rounded-full border bg-white px-2.5 py-1 shadow-2xs"
-                >
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
-                  <span className="font-semibold text-slate-800">{s.name}</span>
-                  <span className="text-slate-400">({s.count} คาบ)</span>
-                </div>
-              ))}
+        {/* Interactive Subject Legend Strip (Click to Spotlight!) */}
+        {subjectSummary.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-semibold text-slate-500">รายวิชาในตาราง:</span>
+              {subjectSummary.map((s) => {
+                const isSelected = focusedSubjectId === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setFocusedSubjectId(isSelected ? null : s.id)}
+                    title="คลิกเพื่อไฮไลต์รายวิชานี้ในตาราง"
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-all ${
+                      isSelected
+                        ? 'border-blue-500 bg-blue-50 text-blue-800 shadow-xs'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
+                    <span className="font-semibold">{s.name}</span>
+                    <span className="text-[11px] text-slate-400">{s.count} คาบ</span>
+                  </button>
+                );
+              })}
             </div>
-          )}
-        </CardContent>
-      </Card>
+
+            {focusedSubjectId !== null && (
+              <button
+                type="button"
+                onClick={() => setFocusedSubjectId(null)}
+                className="no-print inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline"
+              >
+                <X className="h-3.5 w-3.5" />
+                แสดงทุกวิชา
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Add / Edit Timetable Entry Dialog */}
       <Dialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         title={editingEntry ? 'แก้ไข / ย้ายคาบสอน' : 'เพิ่มคาบสอนใหม่'}
-        description="ระบบจะตรวจสอบการชนกันของครูผู้สอนและห้องเรียนโดยอัตโนมัติ"
+        description="ระบบจะตรวจสอบการชนกันของครูผู้สอน ห้องเรียน และกลุ่มนักเรียนโดยอัตโนมัติ"
       >
         <form onSubmit={handleSaveEntry} className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
@@ -955,7 +1059,6 @@ export function TimetableModule({
       >
         {schoolReport && (
           <div className="space-y-4">
-            {/* Summary counters */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div
                 className={`rounded-xl border p-3 text-center ${
@@ -1002,7 +1105,10 @@ export function TimetableModule({
                   ...schoolReport.classroomConflicts,
                   ...schoolReport.studentGroupConflicts,
                 ].map((pair, idx) => (
-                  <div key={`${pair.type}-${pair.entryA.id}-${pair.entryB.id}-${idx}`} className="rounded-xl border border-red-200 bg-white p-3">
+                  <div
+                    key={`${pair.type}-${pair.entryA.id}-${pair.entryB.id}-${idx}`}
+                    className="rounded-xl border border-red-200 bg-white p-3"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Badge variant="destructive">{pair.typeLabel}</Badge>
