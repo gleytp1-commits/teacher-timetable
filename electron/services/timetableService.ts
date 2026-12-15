@@ -537,8 +537,41 @@ export function moveTimetableEntry(payload: {
 }
 
 export function deleteTimetableEntry(id: number) {
-  getDb().delete(timetableEntries).where(eq(timetableEntries.id, id)).run();
-  persistDatabase();
+  runInSqliteTransaction(() => {
+    getDb().delete(timetableEntries).where(eq(timetableEntries.id, id)).run();
+  });
+}
+
+export function createTimetableEntriesBatch(rawList: unknown[]) {
+  const list = z.array(timetableEntrySchema).min(1, 'ต้องระบุอย่างน้อย 1 คาบเรียน').parse(rawList);
+  return runInSqliteTransaction(() => {
+    const db = getDb();
+    const now = new Date().toISOString();
+    const createdRows = [];
+    for (const data of list) {
+      const conflicts = detectEntryConflicts(data);
+      if (conflicts.length > 0) {
+        throw new TimetableConflictError(conflicts);
+      }
+      const inserted = db
+        .insert(timetableEntries)
+        .values({ ...data, createdAt: now, updatedAt: now })
+        .returning()
+        .get();
+      createdRows.push(inserted);
+    }
+    return createdRows;
+  });
+}
+
+export function deleteTimetableEntriesBatch(ids: number[]) {
+  const parsedIds = z.array(z.coerce.number().int().positive()).min(1).parse(ids);
+  runInSqliteTransaction(() => {
+    const db = getDb();
+    for (const id of parsedIds) {
+      db.delete(timetableEntries).where(eq(timetableEntries.id, id)).run();
+    }
+  });
 }
 
 // ==================== WORKLOAD REPORT ====================

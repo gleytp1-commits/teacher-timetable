@@ -274,6 +274,10 @@ export interface ElectronAPI {
     swapIfOccupied?: boolean;
   }) => Promise<IpcResult<void>>;
   deleteTimetableEntry: (id: number) => Promise<IpcResult<void>>;
+  createTimetableEntriesBatch: (
+    items: Omit<TimetableEntry, 'id' | 'createdAt' | 'updatedAt' | 'teacherName' | 'teacherColor' | 'subjectCode' | 'subjectName' | 'subjectShortName' | 'subjectColor' | 'classroomName' | 'roomNumber'>[]
+  ) => Promise<IpcResult<TimetableEntry[]>>;
+  deleteTimetableEntriesBatch: (ids: number[]) => Promise<IpcResult<void>>;
   checkTimetableConflicts: (
     candidate: {
       academicYearId: number;

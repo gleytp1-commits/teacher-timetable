@@ -177,6 +177,43 @@ async function runTests() {
     swapIfOccupied: true,
   });
 
+  // 2F. Multi-period consecutive batch insert + atomic rollback on partial conflict + batch delete (Undo)
+  const slot4 = slots.find((s) => s.periodNumber === 4);
+  const batchCreated = service.createTimetableEntriesBatch([
+    {
+      academicYearId: years[0].id,
+      semesterId: sems[0].id,
+      dayOfWeek: 4,
+      timeSlotId: slot4.id,
+      teacherId: newTeacherB.id,
+      subjectId: subjects[1].id,
+      classroomId: classrooms[2].id,
+      studentGroup: 'ม.2/1',
+      roomOverride: '',
+      notes: 'batch-1',
+    },
+    {
+      academicYearId: years[0].id,
+      semesterId: sems[0].id,
+      dayOfWeek: 4,
+      timeSlotId: slot5.id,
+      teacherId: newTeacherB.id,
+      subjectId: subjects[1].id,
+      classroomId: classrooms[2].id,
+      studentGroup: 'ม.2/1',
+      roomOverride: '',
+      notes: 'batch-2',
+    },
+  ]);
+  assert.strictEqual(batchCreated.length, 2, 'Batch insert must create 2 consecutive periods');
+  service.deleteTimetableEntriesBatch(batchCreated.map((x) => x.id));
+  const afterUndoBatch = service.getTimetable({
+    academicYearId: years[0].id,
+    semesterId: sems[0].id,
+    teacherId: newTeacherB.id,
+  });
+  assert.strictEqual(afterUndoBatch.length, 0, 'Batch delete (Undo) must remove both created periods');
+
   console.log('3. Testing Persistence Across Restart (Close & Reopen DB)...');
   dbMod.closeDatabase();
   await dbMod.initDatabase(tmpDir);

@@ -136,6 +136,8 @@ function registerIpcHandlers(): void {
   handleIpc('timetable:update', (id: number, data) => service.updateTimetableEntry(id, data));
   handleIpc('timetable:move', (payload) => service.moveTimetableEntry(payload));
   handleIpc('timetable:delete', (id: number) => service.deleteTimetableEntry(id));
+  handleIpc('timetable:createBatch', (items: unknown[]) => service.createTimetableEntriesBatch(items));
+  handleIpc('timetable:deleteBatch', (ids: number[]) => service.deleteTimetableEntriesBatch(ids));
   handleIpc('timetable:checkConflicts', (candidate, excludeId?: number) =>
     service.checkTimetableConflicts(candidate, excludeId)
   );
