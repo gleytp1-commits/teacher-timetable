@@ -47,6 +47,9 @@ const electronAPI = {
   updateTimetableEntry: (id: number, data: unknown) => ipcRenderer.invoke('timetable:update', id, data),
   moveTimetableEntry: (payload: unknown) => ipcRenderer.invoke('timetable:move', payload),
   deleteTimetableEntry: (id: number) => ipcRenderer.invoke('timetable:delete', id),
+  checkTimetableConflicts: (candidate: unknown, excludeId?: number) =>
+    ipcRenderer.invoke('timetable:checkConflicts', candidate, excludeId),
+  scanAllConflicts: (filters?: unknown) => ipcRenderer.invoke('timetable:scanAllConflicts', filters),
 
   // Reports & Exports
   getWorkloadReport: (filters: unknown) => ipcRenderer.invoke('reports:workload', filters),

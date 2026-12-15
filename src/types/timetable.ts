@@ -72,6 +72,7 @@ export interface TimetableEntry {
   teacherId: number;
   subjectId: number;
   classroomId: number;
+  studentGroup: string;
   roomOverride: string;
   notes: string;
   createdAt: string;
@@ -146,10 +147,70 @@ export interface UpdateStatus {
   message?: string;
 }
 
+export type ConflictType = 'teacher' | 'classroom' | 'student_group';
+
+export interface ConflictDetail {
+  type: ConflictType;
+  typeLabel: string;
+  message: string;
+  dayOfWeek: number;
+  dayName: string;
+  proposedTime: string;
+  conflictingTime: string;
+  conflictingEntryId: number;
+  conflictingTimeSlotId: number;
+  conflictingSubjectName: string;
+  conflictingTeacherName: string;
+  conflictingClassroomName: string;
+  conflictingRoom: string;
+  conflictingStudentGroup: string;
+}
+
+export interface ConflictPair {
+  type: ConflictType;
+  typeLabel: string;
+  dayOfWeek: number;
+  dayName: string;
+  resourceName: string;
+  entryA: {
+    id: number;
+    timeSlotId: number;
+    timeRange: string;
+    subjectName: string;
+    teacherName: string;
+    classroomName: string;
+    room: string;
+    studentGroup: string;
+  };
+  entryB: {
+    id: number;
+    timeSlotId: number;
+    timeRange: string;
+    subjectName: string;
+    teacherName: string;
+    classroomName: string;
+    room: string;
+    studentGroup: string;
+  };
+  message: string;
+}
+
+export interface SchoolConflictReport {
+  totalConflicts: number;
+  teacherConflicts: ConflictPair[];
+  classroomConflicts: ConflictPair[];
+  studentGroupConflicts: ConflictPair[];
+  affectedEntryIds: number[];
+  affectedCellKeys: string[];
+  checkedEntriesCount: number;
+  checkedAt: string;
+}
+
 export interface IpcResult<T = unknown> {
   success: boolean;
   data?: T;
   error?: string;
+  conflicts?: ConflictDetail[];
 }
 
 export interface ElectronAPI {
@@ -213,6 +274,23 @@ export interface ElectronAPI {
     swapIfOccupied?: boolean;
   }) => Promise<IpcResult<void>>;
   deleteTimetableEntry: (id: number) => Promise<IpcResult<void>>;
+  checkTimetableConflicts: (
+    candidate: {
+      academicYearId: number;
+      semesterId: number;
+      dayOfWeek: number;
+      timeSlotId: number;
+      teacherId: number;
+      classroomId: number;
+      roomOverride?: string;
+      studentGroup?: string;
+    },
+    excludeId?: number
+  ) => Promise<IpcResult<ConflictDetail[]>>;
+  scanAllConflicts: (filters?: {
+    academicYearId?: number;
+    semesterId?: number;
+  }) => Promise<IpcResult<SchoolConflictReport>>;
 
   // Reports & Exports
   getWorkloadReport: (filters: { academicYearId?: number; semesterId?: number }) => Promise<IpcResult<WorkloadItem[]>>;

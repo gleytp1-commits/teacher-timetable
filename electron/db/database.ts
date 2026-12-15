@@ -84,6 +84,7 @@ export async function initDatabase(userDataPath: string): Promise<{ db: AppDatab
 
   await openConnection();
   createTablesIfNotExist();
+  ensureColumnMigrations();
   seedInitialDataIfEmpty();
   // Migrate placeholder GitHub owner from initial build to real repository owner
   getRawSqlite().run("UPDATE settings SET value = 'gleytp1-commits' WHERE key = 'githubOwner' AND value = 'school-dev'");
@@ -201,6 +202,7 @@ function createTablesIfNotExist(): void {
       teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
       subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
       classroom_id INTEGER NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+      student_group TEXT NOT NULL DEFAULT '',
       room_override TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
@@ -217,6 +219,15 @@ function createTablesIfNotExist(): void {
       updated_at TEXT NOT NULL
     );
   `);
+}
+
+function ensureColumnMigrations(): void {
+  const db = getRawSqlite();
+  const colsRes = db.exec('PRAGMA table_info(timetable_entries)');
+  const colNames = new Set((colsRes[0]?.values || []).map((row) => String(row[1])));
+  if (!colNames.has('student_group')) {
+    db.run("ALTER TABLE timetable_entries ADD COLUMN student_group TEXT NOT NULL DEFAULT ''");
+  }
 }
 
 function getLastInsertId(db: SqlJsDatabase): number {

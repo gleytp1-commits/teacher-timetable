@@ -16,6 +16,10 @@ import {
   Coffee,
   Clock,
   GraduationCap,
+  AlertTriangle,
+  ShieldAlert,
+  ShieldCheck,
+  Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,12 +28,14 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { getElectronAPI, unwrap } from '@/lib/api';
+import { ApiError, getElectronAPI, unwrap } from '@/lib/api';
 import {
   THAI_DAYS,
   type AcademicYear,
   type AppSettings,
   type Classroom,
+  type ConflictDetail,
+  type SchoolConflictReport,
   type Semester,
   type Subject,
   type Teacher,
@@ -98,9 +104,19 @@ export function TimetableModule({
   const [formTeacherId, setFormTeacherId] = useState<string>('');
   const [formSubjectId, setFormSubjectId] = useState<string>('');
   const [formClassroomId, setFormClassroomId] = useState<string>('');
+  const [formStudentGroup, setFormStudentGroup] = useState<string>('');
   const [formRoomOverride, setFormRoomOverride] = useState<string>('');
   const [formNotes, setFormNotes] = useState<string>('');
   const [saving, setSaving] = useState(false);
+
+  // Conflict Detection & Highlighting state
+  const [conflictAlertOpen, setConflictAlertOpen] = useState(false);
+  const [activeConflicts, setActiveConflicts] = useState<ConflictDetail[]>([]);
+  const [highlightedCellKeys, setHighlightedCellKeys] = useState<Set<string>>(new Set());
+  const [highlightedEntryIds, setHighlightedEntryIds] = useState<Set<number>>(new Set());
+  const [schoolReportOpen, setSchoolReportOpen] = useState(false);
+  const [schoolReport, setSchoolReport] = useState<SchoolConflictReport | null>(null);
+  const [scanningSchool, setScanningSchool] = useState(false);
 
   // Drag & Drop state
   const [draggingEntryId, setDraggingEntryId] = useState<number | null>(null);
@@ -175,6 +191,7 @@ export function TimetableModule({
           ? String(classrooms[0].id)
           : ''
     );
+    setFormStudentGroup('');
     setFormRoomOverride('');
     setFormNotes('');
     setDialogOpen(true);
@@ -187,9 +204,55 @@ export function TimetableModule({
     setFormTeacherId(String(entry.teacherId));
     setFormSubjectId(String(entry.subjectId));
     setFormClassroomId(String(entry.classroomId));
+    setFormStudentGroup(entry.studentGroup || '');
     setFormRoomOverride(entry.roomOverride || '');
     setFormNotes(entry.notes || '');
     setDialogOpen(true);
+  }
+
+  function highlightConflicts(conflicts: ConflictDetail[], attemptedDay?: number, attemptedSlotId?: number) {
+    const nextCells = new Set<string>();
+    const nextEntryIds = new Set<number>();
+    if (attemptedDay && attemptedSlotId) {
+      nextCells.add(`${attemptedDay}-${attemptedSlotId}`);
+    }
+    for (const c of conflicts) {
+      nextCells.add(`${c.dayOfWeek}-${c.conflictingTimeSlotId}`);
+      nextEntryIds.add(c.conflictingEntryId);
+    }
+    setHighlightedCellKeys(nextCells);
+    setHighlightedEntryIds(nextEntryIds);
+    setActiveConflicts(conflicts);
+    setConflictAlertOpen(true);
+  }
+
+  function clearConflictHighlights() {
+    setHighlightedCellKeys(new Set());
+    setHighlightedEntryIds(new Set());
+  }
+
+  async function handleScanWholeSchool() {
+    setScanningSchool(true);
+    try {
+      const report = await unwrap(
+        getElectronAPI().scanAllConflicts({
+          academicYearId: activeYear?.id,
+          semesterId: activeSemester?.id,
+        })
+      );
+      setSchoolReport(report);
+      setSchoolReportOpen(true);
+      if (report.totalConflicts > 0) {
+        setHighlightedCellKeys(new Set(report.affectedCellKeys));
+        setHighlightedEntryIds(new Set(report.affectedEntryIds));
+      } else {
+        clearConflictHighlights();
+      }
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'ไม่สามารถตรวจสอบตารางทั้งโรงเรียนได้', 'error');
+    } finally {
+      setScanningSchool(false);
+    }
   }
 
   async function handleSaveEntry(e: React.FormEvent) {
@@ -214,6 +277,7 @@ export function TimetableModule({
         teacherId: Number(formTeacherId),
         subjectId: Number(formSubjectId),
         classroomId: Number(formClassroomId),
+        studentGroup: formStudentGroup,
         roomOverride: formRoomOverride,
         notes: formNotes,
       };
@@ -225,10 +289,15 @@ export function TimetableModule({
         await unwrap(api.createTimetableEntry(payload));
         onNotify('เพิ่มคาบสอนเรียบร้อยแล้ว', 'success');
       }
+      clearConflictHighlights();
       setDialogOpen(false);
       await onRefresh();
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'ไม่สามารถบันทึกคาบสอนได้', 'error');
+      if (err instanceof ApiError && err.conflicts && err.conflicts.length > 0) {
+        highlightConflicts(err.conflicts, Number(formDay), Number(formSlotId));
+      } else {
+        onNotify(err instanceof Error ? err.message : 'ไม่สามารถบันทึกคาบสอนได้', 'error');
+      }
     } finally {
       setSaving(false);
     }
@@ -257,10 +326,15 @@ export function TimetableModule({
           swapIfOccupied: true,
         })
       );
+      clearConflictHighlights();
       onNotify('ย้าย/สลับคาบสอนเรียบร้อยแล้ว', 'success');
       await onRefresh();
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'ไม่สามารถย้ายคาบสอนได้', 'error');
+      if (err instanceof ApiError && err.conflicts && err.conflicts.length > 0) {
+        highlightConflicts(err.conflicts, targetDay, targetSlotId);
+      } else {
+        onNotify(err instanceof Error ? err.message : 'ไม่สามารถย้ายคาบสอนได้', 'error');
+      }
     } finally {
       setDraggingEntryId(null);
     }
@@ -349,6 +423,29 @@ export function TimetableModule({
               <Plus className="h-4 w-4" />
               เพิ่มคาบสอน
             </Button>
+            <Button
+              variant={highlightedCellKeys.size > 0 ? 'destructive' : 'outline'}
+              size="sm"
+              onClick={handleScanWholeSchool}
+              disabled={scanningSchool}
+            >
+              {highlightedCellKeys.size > 0 ? (
+                <ShieldAlert className="h-4 w-4" />
+              ) : (
+                <ShieldCheck className="h-4 w-4 text-blue-600" />
+              )}
+              {scanningSchool ? 'กำลังตรวจสอบ...' : 'ตรวจสอบตารางสอนทั้งหมด'}
+              {schoolReport && schoolReport.totalConflicts > 0 && (
+                <span className="ml-1 rounded-full bg-white px-1.5 py-0.2 text-[10px] font-bold text-destructive">
+                  {schoolReport.totalConflicts}
+                </span>
+              )}
+            </Button>
+            {highlightedCellKeys.size > 0 && (
+              <Button variant="ghost" size="sm" onClick={clearConflictHighlights} className="text-xs text-rose-600">
+                ล้างไฮไลต์สีแดง
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -489,6 +586,7 @@ export function TimetableModule({
                           (e) => e.dayOfWeek === day.id && e.timeSlotId === slot.id
                         );
                         const isOver = dragOverCell === cellKey;
+                        const isConflictCell = highlightedCellKeys.has(cellKey);
 
                         return (
                           <td
@@ -505,16 +603,19 @@ export function TimetableModule({
                               handleDropOnCell(day.id, slot.id);
                             }}
                             className={`h-[104px] border-r border-slate-200 p-2 align-top transition-colors last:border-r-0 ${
-                              isOver
-                                ? 'bg-blue-100/80 ring-2 ring-inset ring-blue-500'
-                                : cellEntries.length > 0
-                                  ? 'bg-slate-50/40'
-                                  : 'bg-white'
+                              isConflictCell
+                                ? 'bg-red-50/90 ring-2 ring-inset ring-red-500'
+                                : isOver
+                                  ? 'bg-blue-100/80 ring-2 ring-inset ring-blue-500'
+                                  : cellEntries.length > 0
+                                    ? 'bg-slate-50/40'
+                                    : 'bg-white'
                             }`}
                           >
                             <div className="flex h-full flex-col gap-2">
                               {cellEntries.map((entry) => {
-                                const accentColor = entry.subjectColor || '#2563eb';
+                                const isConflictEntry = highlightedEntryIds.has(entry.id);
+                                const accentColor = isConflictEntry ? '#dc2626' : entry.subjectColor || '#2563eb';
                                 const roomLabel = entry.roomOverride || entry.roomNumber;
 
                                 return (
@@ -528,7 +629,11 @@ export function TimetableModule({
                                     }}
                                     onClick={() => openEditDialog(entry)}
                                     title="คลิกเพื่อแก้ไข หรือลากไปวางเพื่อย้ายคาบ"
-                                    className="group/card relative flex h-full min-h-[86px] cursor-grab flex-col justify-between overflow-hidden rounded-xl border border-slate-200/90 bg-white p-2.5 text-left shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md active:cursor-grabbing"
+                                    className={`group/card relative flex h-full min-h-[86px] cursor-grab flex-col justify-between overflow-hidden rounded-xl border p-2.5 text-left shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md active:cursor-grabbing ${
+                                      isConflictEntry
+                                        ? 'border-red-400 bg-red-50/60 ring-1 ring-red-400'
+                                        : 'border-slate-200/90 bg-white hover:border-slate-300'
+                                    }`}
                                     style={{
                                       borderTopWidth: '4px',
                                       borderTopColor: accentColor,
@@ -540,7 +645,11 @@ export function TimetableModule({
                                         <span className="line-clamp-1 text-[13px] font-bold leading-snug text-slate-900">
                                           {entry.subjectName}
                                         </span>
-                                        <GripVertical className="no-print h-3.5 w-3.5 shrink-0 text-slate-300 opacity-0 transition group-hover/card:opacity-100" />
+                                        {isConflictEntry ? (
+                                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-600" />
+                                        ) : (
+                                          <GripVertical className="no-print h-3.5 w-3.5 shrink-0 text-slate-300 opacity-0 transition group-hover/card:opacity-100" />
+                                        )}
                                       </div>
 
                                       {entry.subjectCode && (
@@ -721,6 +830,14 @@ export function TimetableModule({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
+              <Label className="mb-1.5 block">กลุ่มนักเรียน (เว้นว่าง = ใช้ชื่อห้องเรียน)</Label>
+              <Input
+                placeholder="เช่น ม.1/1 หรือ ม.1/1 กลุ่ม A"
+                value={formStudentGroup}
+                onChange={(e) => setFormStudentGroup(e.target.value)}
+              />
+            </div>
+            <div>
               <Label className="mb-1.5 block">ห้องสอนพิเศษ (ถ้ามี)</Label>
               <Input
                 placeholder="เช่น ห้องปฏิบัติการคอมฯ 1"
@@ -728,14 +845,15 @@ export function TimetableModule({
                 onChange={(e) => setFormRoomOverride(e.target.value)}
               />
             </div>
-            <div>
-              <Label className="mb-1.5 block">หมายเหตุ</Label>
-              <Input
-                placeholder="หมายเหตุเพิ่มเติม"
-                value={formNotes}
-                onChange={(e) => setFormNotes(e.target.value)}
-              />
-            </div>
+          </div>
+
+          <div>
+            <Label className="mb-1.5 block">หมายเหตุ</Label>
+            <Input
+              placeholder="หมายเหตุเพิ่มเติม"
+              value={formNotes}
+              onChange={(e) => setFormNotes(e.target.value)}
+            />
           </div>
 
           <div className="flex items-center justify-between border-t pt-4">
@@ -767,6 +885,165 @@ export function TimetableModule({
             </div>
           </div>
         </form>
+      </Dialog>
+
+      {/* Non-Bypassable Conflict Alert Dialog */}
+      <Dialog
+        open={conflictAlertOpen}
+        onOpenChange={setConflictAlertOpen}
+        title="ไม่สามารถบันทึกได้: พบตารางสอนซ้ำซ้อน (Conflict)"
+        description="ระบบไม่อนุญาตให้บันทึกข้อมูลที่มีเวลาทับซ้อนกัน กรุณากลับไปแก้ไขเวลา ครูผู้สอน ห้องเรียน หรือกลุ่มนักเรียน"
+        className="max-w-2xl border-red-300"
+      >
+        <div className="space-y-4">
+          <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+            <div>
+              <p className="font-bold">ตรวจพบความซ้ำซ้อนทั้งหมด {activeConflicts.length} รายการ</p>
+              <p className="mt-0.5 text-red-700">
+                ช่องตารางที่เกิดปัญหาถูกไฮไลต์ด้วยสีแดงแล้ว และข้อมูลเดิมในฐานข้อมูลไม่ได้รับผลกระทบ
+              </p>
+            </div>
+          </div>
+
+          <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
+            {activeConflicts.map((c, idx) => (
+              <div
+                key={`${c.type}-${c.conflictingEntryId}-${idx}`}
+                className="rounded-xl border border-red-200 bg-white p-3.5 shadow-2xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge variant="destructive">{c.typeLabel}</Badge>
+                  <span className="font-mono text-xs font-semibold text-red-700">
+                    วัน{c.dayName} • เวลาใหม่ {c.proposedTime} ชนกับ {c.conflictingTime}
+                  </span>
+                </div>
+                <p className="mt-2 text-sm font-medium text-slate-900">{c.message}</p>
+                <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2.5 text-xs text-slate-600">
+                  <div>
+                    <span className="font-semibold text-slate-800">รายวิชาเดิม:</span> {c.conflictingSubjectName}
+                  </div>
+                  <div>
+                    <span className="font-semibold text-slate-800">ครูผู้สอน:</span> {c.conflictingTeacherName}
+                  </div>
+                  <div>
+                    <span className="font-semibold text-slate-800">ห้องเรียน / ห้อง:</span> {c.conflictingClassroomName} (ห้อง {c.conflictingRoom})
+                  </div>
+                  <div>
+                    <span className="font-semibold text-slate-800">กลุ่มนักเรียน:</span> {c.conflictingStudentGroup}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex justify-end border-t pt-4">
+            <Button variant="destructive" onClick={() => setConflictAlertOpen(false)}>
+              กลับไปแก้ไขข้อมูล
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      {/* Whole-School Conflict Scan Report Dialog */}
+      <Dialog
+        open={schoolReportOpen}
+        onOpenChange={setSchoolReportOpen}
+        title="รายงานตรวจสอบตารางสอนทั้งโรงเรียน"
+        description={`ตรวจสอบคาบสอนทั้งหมด ${schoolReport?.checkedEntriesCount ?? 0} คาบ โดยเปรียบเทียบช่วงเวลาจริง (start_time - end_time)`}
+        className="max-w-3xl"
+      >
+        {schoolReport && (
+          <div className="space-y-4">
+            {/* Summary counters */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div
+                className={`rounded-xl border p-3 text-center ${
+                  schoolReport.totalConflicts > 0 ? 'border-red-200 bg-red-50' : 'border-emerald-200 bg-emerald-50'
+                }`}
+              >
+                <p className="text-xs font-medium text-slate-600">Conflict รวม</p>
+                <p
+                  className={`mt-1 text-2xl font-bold ${
+                    schoolReport.totalConflicts > 0 ? 'text-red-600' : 'text-emerald-600'
+                  }`}
+                >
+                  {schoolReport.totalConflicts}
+                </p>
+              </div>
+              <div className="rounded-xl border bg-slate-50 p-3 text-center">
+                <p className="text-xs font-medium text-slate-600">ครูตารางชน</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900">{schoolReport.teacherConflicts.length}</p>
+              </div>
+              <div className="rounded-xl border bg-slate-50 p-3 text-center">
+                <p className="text-xs font-medium text-slate-600">ห้องเรียนจองซ้ำ</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900">{schoolReport.classroomConflicts.length}</p>
+              </div>
+              <div className="rounded-xl border bg-slate-50 p-3 text-center">
+                <p className="text-xs font-medium text-slate-600">กลุ่มนักเรียนชน</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900">{schoolReport.studentGroupConflicts.length}</p>
+              </div>
+            </div>
+
+            {schoolReport.totalConflicts === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50/70 py-8 text-center">
+                <ShieldCheck className="h-10 w-10 text-emerald-600" />
+                <p className="mt-2 text-base font-bold text-emerald-900">
+                  ไม่พบความซ้ำซ้อนในตารางสอนทั้งโรงเรียน
+                </p>
+                <p className="mt-1 text-xs text-emerald-700">
+                  ครูผู้สอน ห้องเรียน และกลุ่มนักเรียนทุกคาบไม่มีช่วงเวลาทับซ้อนกัน
+                </p>
+              </div>
+            ) : (
+              <div className="max-h-80 space-y-3 overflow-y-auto pr-1">
+                {[
+                  ...schoolReport.teacherConflicts,
+                  ...schoolReport.classroomConflicts,
+                  ...schoolReport.studentGroupConflicts,
+                ].map((pair, idx) => (
+                  <div key={`${pair.type}-${pair.entryA.id}-${pair.entryB.id}-${idx}`} className="rounded-xl border border-red-200 bg-white p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="destructive">{pair.typeLabel}</Badge>
+                        <span className="flex items-center gap-1 text-xs font-bold text-slate-800">
+                          <Users className="h-3.5 w-3.5 text-red-500" />
+                          {pair.resourceName}
+                        </span>
+                      </div>
+                      <span className="text-xs font-semibold text-red-700">วัน{pair.dayName}</span>
+                    </div>
+                    <p className="mt-1.5 text-xs text-slate-700">{pair.message}</p>
+                    <div className="mt-2 grid gap-2 text-[11px] sm:grid-cols-2">
+                      <div className="rounded-lg bg-red-50/60 p-2">
+                        <p className="font-bold text-slate-900">
+                          1) {pair.entryA.subjectName} ({pair.entryA.timeRange})
+                        </p>
+                        <p className="text-slate-600">
+                          {pair.entryA.teacherName} • ห้อง {pair.entryA.room} • กลุ่ม {pair.entryA.studentGroup}
+                        </p>
+                      </div>
+                      <div className="rounded-lg bg-red-50/60 p-2">
+                        <p className="font-bold text-slate-900">
+                          2) {pair.entryB.subjectName} ({pair.entryB.timeRange})
+                        </p>
+                        <p className="text-slate-600">
+                          {pair.entryB.teacherName} • ห้อง {pair.entryB.room} • กลุ่ม {pair.entryB.studentGroup}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex justify-end border-t pt-4">
+              <Button variant="outline" onClick={() => setSchoolReportOpen(false)}>
+                ปิดรายงาน
+              </Button>
+            </div>
+          </div>
+        )}
       </Dialog>
     </div>
   );

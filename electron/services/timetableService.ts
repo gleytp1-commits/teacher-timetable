@@ -1,6 +1,30 @@
 import { eq, and, asc, desc, ne } from 'drizzle-orm';
 import { z } from 'zod';
-import { getDb, persistDatabase } from '../db/database';
+import { getDb, getRawSqlite, persistDatabase } from '../db/database';
+import {
+  detectEntryConflicts,
+  scanSchoolTimetableConflicts,
+  TimetableConflictError,
+  type ConflictCandidate,
+} from './conflictService';
+
+function runInSqliteTransaction<T>(fn: () => T): T {
+  const raw = getRawSqlite();
+  raw.run('BEGIN TRANSACTION;');
+  try {
+    const result = fn();
+    raw.run('COMMIT;');
+    persistDatabase();
+    return result;
+  } catch (err) {
+    try {
+      raw.run('ROLLBACK;');
+    } catch {
+      // ignore rollback error if transaction already closed
+    }
+    throw err;
+  }
+}
 import {
   teachers,
   subjects,
@@ -62,6 +86,7 @@ export const timetableEntrySchema = z.object({
   teacherId: z.coerce.number().int().positive(),
   subjectId: z.coerce.number().int().positive(),
   classroomId: z.coerce.number().int().positive(),
+  studentGroup: z.string().trim().max(80).default(''),
   roomOverride: z.string().trim().max(40).default(''),
   notes: z.string().trim().max(300).default(''),
 });
@@ -344,107 +369,57 @@ export function getTimetable(filters: {
   }));
 }
 
-function checkConflicts(
-  data: {
-    academicYearId: number;
-    semesterId: number;
-    dayOfWeek: number;
-    timeSlotId: number;
-    teacherId: number;
-    classroomId: number;
-  },
+export function checkTimetableConflicts(
+  candidate: ConflictCandidate,
   excludeEntryId?: number
 ) {
-  const db = getDb();
+  return detectEntryConflicts(candidate, excludeEntryId ? [excludeEntryId] : []);
+}
 
-  // Check teacher conflict
-  const teacherConditions = [
-    eq(timetableEntries.academicYearId, data.academicYearId),
-    eq(timetableEntries.semesterId, data.semesterId),
-    eq(timetableEntries.dayOfWeek, data.dayOfWeek),
-    eq(timetableEntries.timeSlotId, data.timeSlotId),
-    eq(timetableEntries.teacherId, data.teacherId),
-  ];
-  if (excludeEntryId) teacherConditions.push(ne(timetableEntries.id, excludeEntryId));
-
-  const teacherConflict = db
-    .select({
-      id: timetableEntries.id,
-      classroomName: classrooms.name,
-      subjectName: subjects.name,
-    })
-    .from(timetableEntries)
-    .innerJoin(classrooms, eq(timetableEntries.classroomId, classrooms.id))
-    .innerJoin(subjects, eq(timetableEntries.subjectId, subjects.id))
-    .where(and(...teacherConditions))
-    .get();
-
-  if (teacherConflict) {
-    throw new Error(
-      `ครูมีตารางสอนชนกันในคาบนี้แล้ว (สอนวิชา ${teacherConflict.subjectName} ห้อง ${teacherConflict.classroomName})`
-    );
-  }
-
-  // Check classroom conflict
-  const classConditions = [
-    eq(timetableEntries.academicYearId, data.academicYearId),
-    eq(timetableEntries.semesterId, data.semesterId),
-    eq(timetableEntries.dayOfWeek, data.dayOfWeek),
-    eq(timetableEntries.timeSlotId, data.timeSlotId),
-    eq(timetableEntries.classroomId, data.classroomId),
-  ];
-  if (excludeEntryId) classConditions.push(ne(timetableEntries.id, excludeEntryId));
-
-  const classConflict = db
-    .select({
-      id: timetableEntries.id,
-      subjectName: subjects.name,
-      teacherFirstName: teachers.firstName,
-    })
-    .from(timetableEntries)
-    .innerJoin(subjects, eq(timetableEntries.subjectId, subjects.id))
-    .innerJoin(teachers, eq(timetableEntries.teacherId, teachers.id))
-    .where(and(...classConditions))
-    .get();
-
-  if (classConflict) {
-    throw new Error(
-      `ห้องเรียนนี้มีวิชาเรียนในคาบนี้แล้ว (${classConflict.subjectName} โดยครู${classConflict.teacherFirstName})`
-    );
-  }
+export function scanAllSchoolConflicts(filters: {
+  academicYearId?: number;
+  semesterId?: number;
+}) {
+  return scanSchoolTimetableConflicts(filters);
 }
 
 export function createTimetableEntry(raw: unknown) {
   const data = timetableEntrySchema.parse(raw);
-  checkConflicts(data);
-  const now = new Date().toISOString();
-  const created = getDb()
-    .insert(timetableEntries)
-    .values({ ...data, createdAt: now, updatedAt: now })
-    .returning()
-    .get();
-  persistDatabase();
-  return created;
+  return runInSqliteTransaction(() => {
+    const conflicts = detectEntryConflicts(data);
+    if (conflicts.length > 0) {
+      throw new TimetableConflictError(conflicts);
+    }
+    const now = new Date().toISOString();
+    return getDb()
+      .insert(timetableEntries)
+      .values({ ...data, createdAt: now, updatedAt: now })
+      .returning()
+      .get();
+  });
 }
 
 export function updateTimetableEntry(id: number, raw: unknown) {
-  const db = getDb();
-  const existing = db.select().from(timetableEntries).where(eq(timetableEntries.id, id)).get();
-  if (!existing) throw new Error('ไม่พบรายการตารางสอน');
-
   const partial = timetableEntrySchema.partial().parse(raw);
-  const merged = { ...existing, ...partial };
-  checkConflicts(merged, id);
+  return runInSqliteTransaction(() => {
+    const db = getDb();
+    const existing = db.select().from(timetableEntries).where(eq(timetableEntries.id, id)).get();
+    if (!existing) throw new Error('ไม่พบรายการตารางสอน');
 
-  const now = new Date().toISOString();
-  const updated = db
-    .update(timetableEntries)
-    .set({ ...partial, updatedAt: now })
-    .where(eq(timetableEntries.id, id))
-    .returning()
-    .get();
-  persistDatabase();
-  return updated;
+    const merged = { ...existing, ...partial };
+    const conflicts = detectEntryConflicts(merged, [id]);
+    if (conflicts.length > 0) {
+      throw new TimetableConflictError(conflicts);
+    }
+
+    const now = new Date().toISOString();
+    return db
+      .update(timetableEntries)
+      .set({ ...partial, updatedAt: now })
+      .where(eq(timetableEntries.id, id))
+      .returning()
+      .get();
+  });
 }
 
 export function moveTimetableEntry(payload: {
@@ -462,35 +437,17 @@ export function moveTimetableEntry(payload: {
     })
     .parse(payload);
 
-  const db = getDb();
-  const source = db.select().from(timetableEntries).where(eq(timetableEntries.id, parsed.entryId)).get();
-  if (!source) throw new Error('ไม่พบคาบสอนต้นทาง');
+  return runInSqliteTransaction(() => {
+    const db = getDb();
+    const source = db.select().from(timetableEntries).where(eq(timetableEntries.id, parsed.entryId)).get();
+    if (!source) throw new Error('ไม่พบคาบสอนต้นทาง');
 
-  if (source.dayOfWeek === parsed.targetDayOfWeek && source.timeSlotId === parsed.targetTimeSlotId) {
-    return;
-  }
+    if (source.dayOfWeek === parsed.targetDayOfWeek && source.timeSlotId === parsed.targetTimeSlotId) {
+      return;
+    }
 
-  // Check if target slot is occupied by the same classroom or same teacher
-  const targetSameClass = db
-    .select()
-    .from(timetableEntries)
-    .where(
-      and(
-        eq(timetableEntries.academicYearId, source.academicYearId),
-        eq(timetableEntries.semesterId, source.semesterId),
-        eq(timetableEntries.dayOfWeek, parsed.targetDayOfWeek),
-        eq(timetableEntries.timeSlotId, parsed.targetTimeSlotId),
-        eq(timetableEntries.classroomId, source.classroomId),
-        ne(timetableEntries.id, source.id)
-      )
-    )
-    .get();
-
-  const now = new Date().toISOString();
-
-  if (targetSameClass && parsed.swapIfOccupied) {
-    // Swap the two entries (first check neither teacher conflicts with other classrooms)
-    const sourceTeacherOtherConflict = db
+    // Check if target exact slot is occupied by the same classroom for swapping
+    const targetSameClass = db
       .select()
       .from(timetableEntries)
       .where(
@@ -499,67 +456,84 @@ export function moveTimetableEntry(payload: {
           eq(timetableEntries.semesterId, source.semesterId),
           eq(timetableEntries.dayOfWeek, parsed.targetDayOfWeek),
           eq(timetableEntries.timeSlotId, parsed.targetTimeSlotId),
-          eq(timetableEntries.teacherId, source.teacherId),
-          ne(timetableEntries.id, source.id),
-          ne(timetableEntries.id, targetSameClass.id)
+          eq(timetableEntries.classroomId, source.classroomId),
+          ne(timetableEntries.id, source.id)
         )
       )
       .get();
 
-    if (sourceTeacherOtherConflict) {
-      throw new Error('ไม่สามารถสลับคาบได้ เนื่องจากครูผู้สอนติดสอนห้องอื่นในคาบปลายทาง');
+    const now = new Date().toISOString();
+
+    if (targetSameClass && parsed.swapIfOccupied) {
+      // Validate BOTH swapped entries against real time overlaps (excluding the pair from each other)
+      const excludePair = [source.id, targetSameClass.id];
+      const sourceNewConflicts = detectEntryConflicts(
+        {
+          academicYearId: source.academicYearId,
+          semesterId: source.semesterId,
+          dayOfWeek: parsed.targetDayOfWeek,
+          timeSlotId: parsed.targetTimeSlotId,
+          teacherId: source.teacherId,
+          classroomId: source.classroomId,
+          roomOverride: source.roomOverride,
+          studentGroup: source.studentGroup,
+        },
+        excludePair
+      );
+      const targetNewConflicts = detectEntryConflicts(
+        {
+          academicYearId: targetSameClass.academicYearId,
+          semesterId: targetSameClass.semesterId,
+          dayOfWeek: source.dayOfWeek,
+          timeSlotId: source.timeSlotId,
+          teacherId: targetSameClass.teacherId,
+          classroomId: targetSameClass.classroomId,
+          roomOverride: targetSameClass.roomOverride,
+          studentGroup: targetSameClass.studentGroup,
+        },
+        excludePair
+      );
+
+      const allSwapConflicts = [...sourceNewConflicts, ...targetNewConflicts];
+      if (allSwapConflicts.length > 0) {
+        throw new TimetableConflictError(allSwapConflicts);
+      }
+
+      db.update(timetableEntries)
+        .set({ dayOfWeek: parsed.targetDayOfWeek, timeSlotId: parsed.targetTimeSlotId, updatedAt: now })
+        .where(eq(timetableEntries.id, source.id))
+        .run();
+
+      db.update(timetableEntries)
+        .set({ dayOfWeek: source.dayOfWeek, timeSlotId: source.timeSlotId, updatedAt: now })
+        .where(eq(timetableEntries.id, targetSameClass.id))
+        .run();
+      return;
     }
 
-    const targetTeacherOtherConflict = db
-      .select()
-      .from(timetableEntries)
-      .where(
-        and(
-          eq(timetableEntries.academicYearId, targetSameClass.academicYearId),
-          eq(timetableEntries.semesterId, targetSameClass.semesterId),
-          eq(timetableEntries.dayOfWeek, source.dayOfWeek),
-          eq(timetableEntries.timeSlotId, source.timeSlotId),
-          eq(timetableEntries.teacherId, targetSameClass.teacherId),
-          ne(timetableEntries.id, source.id),
-          ne(timetableEntries.id, targetSameClass.id)
-        )
-      )
-      .get();
+    const moveConflicts = detectEntryConflicts(
+      {
+        academicYearId: source.academicYearId,
+        semesterId: source.semesterId,
+        dayOfWeek: parsed.targetDayOfWeek,
+        timeSlotId: parsed.targetTimeSlotId,
+        teacherId: source.teacherId,
+        classroomId: source.classroomId,
+        roomOverride: source.roomOverride,
+        studentGroup: source.studentGroup,
+      },
+      [source.id]
+    );
 
-    if (targetTeacherOtherConflict) {
-      throw new Error('ไม่สามารถสลับคาบได้ เนื่องจากครูปลายทางติดสอนห้องอื่นในคาบต้นทาง');
+    if (moveConflicts.length > 0) {
+      throw new TimetableConflictError(moveConflicts);
     }
 
     db.update(timetableEntries)
       .set({ dayOfWeek: parsed.targetDayOfWeek, timeSlotId: parsed.targetTimeSlotId, updatedAt: now })
       .where(eq(timetableEntries.id, source.id))
       .run();
-
-    db.update(timetableEntries)
-      .set({ dayOfWeek: source.dayOfWeek, timeSlotId: source.timeSlotId, updatedAt: now })
-      .where(eq(timetableEntries.id, targetSameClass.id))
-      .run();
-    persistDatabase();
-    return;
-  }
-
-  checkConflicts(
-    {
-      academicYearId: source.academicYearId,
-      semesterId: source.semesterId,
-      dayOfWeek: parsed.targetDayOfWeek,
-      timeSlotId: parsed.targetTimeSlotId,
-      teacherId: source.teacherId,
-      classroomId: source.classroomId,
-    },
-    source.id
-  );
-
-  db.update(timetableEntries)
-    .set({ dayOfWeek: parsed.targetDayOfWeek, timeSlotId: parsed.targetTimeSlotId, updatedAt: now })
-    .where(eq(timetableEntries.id, source.id))
-    .run();
-  persistDatabase();
+  });
 }
 
 export function deleteTimetableEntry(id: number) {

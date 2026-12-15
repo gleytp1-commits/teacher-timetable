@@ -11,6 +11,7 @@ import {
   restoreDatabaseFromBackup,
 } from './db/database';
 import * as service from './services/timetableService';
+import { TimetableConflictError } from './services/conflictService';
 import { exportTimetableToExcel } from './services/excelService';
 import {
   initAutoUpdater,
@@ -72,6 +73,9 @@ function handleIpc<T>(channel: string, handler: (...args: any[]) => Promise<T> |
       const data = await handler(...args);
       return { success: true, data };
     } catch (err) {
+      if (err instanceof TimetableConflictError) {
+        return { success: false, error: err.message, conflicts: err.conflicts };
+      }
       const message = err instanceof Error ? err.message : 'เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ';
       return { success: false, error: message };
     }
@@ -132,6 +136,12 @@ function registerIpcHandlers(): void {
   handleIpc('timetable:update', (id: number, data) => service.updateTimetableEntry(id, data));
   handleIpc('timetable:move', (payload) => service.moveTimetableEntry(payload));
   handleIpc('timetable:delete', (id: number) => service.deleteTimetableEntry(id));
+  handleIpc('timetable:checkConflicts', (candidate, excludeId?: number) =>
+    service.checkTimetableConflicts(candidate, excludeId)
+  );
+  handleIpc('timetable:scanAllConflicts', (filters) =>
+    service.scanAllSchoolConflicts(filters || {})
+  );
 
   // Reports
   handleIpc('reports:workload', (filters) => service.getWorkloadReport(filters || {}));

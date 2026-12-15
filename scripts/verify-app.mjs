@@ -7,9 +7,18 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 const dbMod = require('../dist-electron/db/database.js');
 const service = require('../dist-electron/services/timetableService.js');
+const conflictMod = require('../dist-electron/services/conflictService.js');
 const excel = require('../dist-electron/services/excelService.js');
 
 async function runTests() {
+  // 0. Unit-test exact Time Overlap Logic
+  console.log('0. Testing Time Overlap Logic (new_start < existing_end AND new_end > existing_start)...');
+  assert.strictEqual(conflictMod.isTimeOverlapping('08:30', '09:30', '09:30', '10:30'), false, 'Adjacent slots must NOT overlap');
+  assert.strictEqual(conflictMod.isTimeOverlapping('08:30', '09:30', '09:00', '10:00'), true, 'Partial overlap must return true');
+  assert.strictEqual(conflictMod.isTimeOverlapping('08:30', '10:00', '09:30', '10:30'), true, 'Containing/partial overlap must return true');
+  assert.strictEqual(conflictMod.isTimeOverlapping('08:30', '09:30', '08:30', '09:30'), true, 'Exact same time must return true');
+  assert.strictEqual(conflictMod.isTimeOverlapping('10:30', '11:30', '08:30', '09:30'), false, 'Disjoint slots must NOT overlap');
+
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'teacher-timetable-test-'));
   console.log('1. Testing SQLite init & seed in:', tmpDir);
 
@@ -28,60 +37,143 @@ async function runTests() {
   assert(slots.length >= 7, 'Should seed time slots');
   assert(years.length >= 1 && sems.length >= 2, 'Should seed academic year & semesters');
 
-  console.log('2. Testing CRUD, Conflict Detection & Move/Swap...');
-  const newTeacher = service.createTeacher({
-    code: 'T999',
+  // Verify whole-school conflict scan is clean on seed data
+  const initialScan = service.scanAllSchoolConflicts({
+    academicYearId: years[0].id,
+    semesterId: sems[0].id,
+  });
+  assert.strictEqual(initialScan.totalConflicts, 0, 'Seed data should have 0 conflicts');
+
+  console.log('2. Testing Teacher, Classroom, and Student Group Conflicts with REAL overlapping times...');
+  const newTeacherA = service.createTeacher({
+    code: 'T991',
     prefix: 'ครู',
-    firstName: 'ทดสอบ',
+    firstName: 'ทดสอบเอ',
     lastName: 'ระบบ',
     department: 'คอมพิวเตอร์',
-    email: 'test@school.th',
-    phone: '089-999-9999',
+    email: 'testa@school.th',
+    phone: '089-999-9991',
     maxPeriodsPerWeek: 18,
     color: '#0ea5e9',
     isActive: true,
   });
-  assert(newTeacher.id > 0, 'Created teacher should have ID');
+  const newTeacherB = service.createTeacher({
+    code: 'T992',
+    prefix: 'ครู',
+    firstName: 'ทดสอบบี',
+    lastName: 'ระบบ',
+    department: 'คอมพิวเตอร์',
+    email: 'testb@school.th',
+    phone: '089-999-9992',
+    maxPeriodsPerWeek: 18,
+    color: '#14b8a6',
+    isActive: true,
+  });
 
-  const nonBreakSlot6 = slots.find((s) => s.periodNumber === 6);
-  const nonBreakSlot5 = slots.find((s) => s.periodNumber === 5);
+  // Create an overlapping custom time slot (15:00-16:00 overlaps Period 6: 14:30-15:30)
+  const slot6 = slots.find((s) => s.periodNumber === 6); // 14:30-15:30
+  const slot5 = slots.find((s) => s.periodNumber === 5); // 13:30-14:30
+  const overlapSlot = service.createTimeSlot({
+    periodNumber: 9,
+    name: 'คาบพิเศษ 15:00-16:00',
+    startTime: '15:00',
+    endTime: '16:00',
+    isBreak: false,
+    sortOrder: 9,
+  });
+
+  // Create baseline entry: Friday 14:30-15:30, TeacherA, Room Lab-99, StudentGroup ม.2/1
   const createdEntry = service.createTimetableEntry({
     academicYearId: years[0].id,
     semesterId: sems[0].id,
     dayOfWeek: 5,
-    timeSlotId: nonBreakSlot6.id,
-    teacherId: newTeacher.id,
+    timeSlotId: slot6.id,
+    teacherId: newTeacherA.id,
     subjectId: subjects[0].id,
     classroomId: classrooms[2].id,
-    roomOverride: 'Lab-1',
+    studentGroup: 'ม.2/1',
+    roomOverride: 'Lab-99',
     notes: 'ทดสอบเพิ่มคาบ',
   });
   assert(createdEntry.id > 0, 'Created timetable entry should have ID');
 
-  // Verify conflict detection blocks duplicate booking
-  let conflictCaught = false;
+  // 2A. Teacher Conflict on overlapping time (15:00-16:00 vs 14:30-15:30), different room & group
+  let teacherConflictCaught = false;
   try {
     service.createTimetableEntry({
       academicYearId: years[0].id,
       semesterId: sems[0].id,
       dayOfWeek: 5,
-      timeSlotId: nonBreakSlot6.id,
-      teacherId: newTeacher.id,
+      timeSlotId: overlapSlot.id,
+      teacherId: newTeacherA.id,
       subjectId: subjects[1].id,
       classroomId: classrooms[1].id,
-      roomOverride: '',
+      studentGroup: 'ม.1/2',
+      roomOverride: 'Lab-88',
       notes: '',
     });
   } catch (err) {
-    conflictCaught = String(err.message).includes('ชนกัน');
+    teacherConflictCaught =
+      err instanceof conflictMod.TimetableConflictError &&
+      err.conflicts.some((c) => c.type === 'teacher');
   }
-  assert(conflictCaught, 'Conflict detection must reject double-booked teacher');
+  assert(teacherConflictCaught, 'Must reject Teacher Conflict on overlapping real time');
 
-  // Move entry to period 5
+  // 2B. Classroom / Physical Room Conflict on overlapping time (same Lab-99, different teacher & group)
+  let roomConflictCaught = false;
+  try {
+    service.createTimetableEntry({
+      academicYearId: years[0].id,
+      semesterId: sems[0].id,
+      dayOfWeek: 5,
+      timeSlotId: overlapSlot.id,
+      teacherId: newTeacherB.id,
+      subjectId: subjects[1].id,
+      classroomId: classrooms[1].id,
+      studentGroup: 'ม.1/2',
+      roomOverride: 'Lab-99',
+      notes: '',
+    });
+  } catch (err) {
+    roomConflictCaught =
+      err instanceof conflictMod.TimetableConflictError &&
+      err.conflicts.some((c) => c.type === 'classroom');
+  }
+  assert(roomConflictCaught, 'Must reject Classroom/Room Conflict on overlapping real time');
+
+  // 2C. Student Group Conflict on overlapping time (same group ม.2/1, different teacher & different room!)
+  let groupConflictCaught = false;
+  try {
+    service.createTimetableEntry({
+      academicYearId: years[0].id,
+      semesterId: sems[0].id,
+      dayOfWeek: 5,
+      timeSlotId: overlapSlot.id,
+      teacherId: newTeacherB.id,
+      subjectId: subjects[2].id,
+      classroomId: classrooms[1].id,
+      studentGroup: 'ม.2/1',
+      roomOverride: 'Lab-77',
+      notes: '',
+    });
+  } catch (err) {
+    groupConflictCaught =
+      err instanceof conflictMod.TimetableConflictError &&
+      err.conflicts.some((c) => c.type === 'student_group');
+  }
+  assert(groupConflictCaught, 'Must reject Student Group Conflict even in a different physical room');
+
+  // 2D. Editing an existing entry must NOT conflict with itself
+  const edited = service.updateTimetableEntry(createdEntry.id, {
+    notes: 'แก้ไขหมายเหตุโดยไม่ชนตัวเอง',
+  });
+  assert.strictEqual(edited.notes, 'แก้ไขหมายเหตุโดยไม่ชนตัวเอง', 'Self-edit must succeed');
+
+  // 2E. Move entry to non-conflicting period 5 (13:30-14:30)
   service.moveTimetableEntry({
     entryId: createdEntry.id,
     targetDayOfWeek: 5,
-    targetTimeSlotId: nonBreakSlot5.id,
+    targetTimeSlotId: slot5.id,
     swapIfOccupied: true,
   });
 
@@ -90,16 +182,16 @@ async function runTests() {
   await dbMod.initDatabase(tmpDir);
   const reloadedTeachers = service.getTeachers();
   assert(
-    reloadedTeachers.some((t) => t.code === 'T999'),
-    'Teacher T999 must persist after restart'
+    reloadedTeachers.some((t) => t.code === 'T991'),
+    'Teacher T991 must persist after restart'
   );
   const reloadedEntries = service.getTimetable({
     academicYearId: years[0].id,
     semesterId: sems[0].id,
-    teacherId: newTeacher.id,
+    teacherId: newTeacherA.id,
   });
   assert(
-    reloadedEntries.length === 1 && reloadedEntries[0].timeSlotId === nonBreakSlot5.id,
+    reloadedEntries.length === 1 && reloadedEntries[0].timeSlotId === slot5.id,
     'Moved timetable entry must persist after restart'
   );
 
@@ -107,18 +199,16 @@ async function runTests() {
   const backupInfo = await dbMod.createDatabaseBackup(undefined, 'test-backup');
   assert(fs.existsSync(backupInfo.filePath), 'Backup file must exist');
 
-  // Delete T999 after backup
-  service.deleteTeacher(newTeacher.id);
+  service.deleteTeacher(newTeacherA.id);
   assert(
-    !service.getTeachers().some((t) => t.code === 'T999'),
-    'Teacher T999 should be deleted before restore'
+    !service.getTeachers().some((t) => t.code === 'T991'),
+    'Teacher T991 should be deleted before restore'
   );
 
-  // Restore backup and verify T999 is back!
   await dbMod.restoreDatabaseFromBackup(backupInfo.filePath);
   assert(
-    service.getTeachers().some((t) => t.code === 'T999'),
-    'Teacher T999 must be restored from backup'
+    service.getTeachers().some((t) => t.code === 'T991'),
+    'Teacher T991 must be restored from backup'
   );
 
   console.log('5. Testing Workload Report & Excel Export...');
@@ -126,7 +216,7 @@ async function runTests() {
     academicYearId: years[0].id,
     semesterId: sems[0].id,
   });
-  assert(workload.length >= 6, 'Workload report should include all teachers');
+  assert(workload.length >= 7, 'Workload report should include all teachers');
 
   const xlsxPath = path.join(tmpDir, 'test-export.xlsx');
   await excel.exportTimetableToExcel(xlsxPath, {
@@ -137,7 +227,7 @@ async function runTests() {
 
   dbMod.closeDatabase();
   fs.rmSync(tmpDir, { recursive: true, force: true });
-  console.log('ALL VERIFICATION TESTS PASSED!');
+  console.log('ALL VERIFICATION & CONFLICT DETECTION TESTS PASSED!');
 }
 
 runTests().catch((err) => {

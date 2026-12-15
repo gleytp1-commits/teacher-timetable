@@ -90,6 +90,7 @@ export const timetableEntries = sqliteTable('timetable_entries', {
   classroomId: integer('classroom_id')
     .notNull()
     .references(() => classrooms.id, { onDelete: 'cascade' }),
+  studentGroup: text('student_group').notNull().default(''),
   roomOverride: text('room_override').notNull().default(''),
   notes: text('notes').notNull().default(''),
   createdAt: text('created_at').notNull(),

@@ -1,4 +1,14 @@
-import type { ElectronAPI, IpcResult } from '@/types/timetable';
+import type { ConflictDetail, ElectronAPI, IpcResult } from '@/types/timetable';
+
+export class ApiError extends Error {
+  public readonly conflicts?: ConflictDetail[];
+
+  constructor(message: string, conflicts?: ConflictDetail[]) {
+    super(message);
+    this.name = 'ApiError';
+    this.conflicts = conflicts;
+  }
+}
 
 export function getElectronAPI(): ElectronAPI {
   if (typeof window === 'undefined' || !window.electronAPI) {
@@ -10,7 +20,7 @@ export function getElectronAPI(): ElectronAPI {
 export async function unwrap<T>(promise: Promise<IpcResult<T>>): Promise<T> {
   const res = await promise;
   if (!res.success) {
-    throw new Error(res.error || 'ดำเนินการไม่สำเร็จ');
+    throw new ApiError(res.error || 'ดำเนินการไม่สำเร็จ', res.conflicts);
   }
   return res.data as T;
 }
