@@ -1,0 +1,47 @@
+appId: th.school.teacher-timetable
+productName: Teacher Timetable
+copyright: Copyright © 2026 School IT Department
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist-electron/main.js
+  - dist-electron/preload.js
+  - out/**/*
+  - package.json
+  - "!node_modules/**/*"
+
+extraResources:
+  - from: build/icon.ico
+    to: icon.ico
+  - from: node_modules/sql.js/dist/sql-wasm.wasm
+    to: sql-wasm.wasm
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: Setup.exe
+  signAndEditExecutable: false
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Teacher Timetable
+  deleteAppDataOnUninstall: false
+  artifactName: Setup.exe
+  warningsAsErrors: false
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+
+publish:
+  - provider: github
+    owner: school-dev
+    repo: teacher-timetable

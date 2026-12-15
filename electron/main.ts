@@ -1,0 +1,336 @@
+import { app, BrowserWindow, ipcMain, dialog, shell, protocol, net } from 'electron';
+import path from 'path';
+import fs from 'fs';
+import { pathToFileURL } from 'url';
+import {
+  initDatabase,
+  closeDatabase,
+  getDbPath,
+  createDatabaseBackup,
+  listDatabaseBackups,
+  restoreDatabaseFromBackup,
+} from './db/database';
+import * as service from './services/timetableService';
+import { exportTimetableToExcel } from './services/excelService';
+import {
+  initAutoUpdater,
+  getUpdateStatus,
+  checkForUpdatesSafe,
+  downloadUpdateSafe,
+  installUpdateAndRestartSafe,
+} from './services/updaterService';
+
+let mainWindow: BrowserWindow | null = null;
+
+// Register privileged custom protocol for serving Next.js static export offline
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'app',
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+    },
+  },
+]);
+
+function registerOfflineStaticProtocol(): void {
+  const outDir = app.isPackaged
+    ? path.join(process.resourcesPath, 'app.asar', 'out')
+    : path.join(__dirname, '..', 'out');
+
+  protocol.handle('app', (request) => {
+    const url = new URL(request.url);
+    let pathname = decodeURIComponent(url.pathname);
+    if (pathname === '/' || pathname === '') {
+      pathname = '/index.html';
+    }
+
+    // Prevent directory traversal outside outDir
+    const safeRelative = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
+    let filePath = path.join(outDir, safeRelative);
+
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+      filePath = path.join(filePath, 'index.html');
+    } else if (!fs.existsSync(filePath)) {
+      const htmlCandidate = `${filePath}.html`;
+      if (fs.existsSync(htmlCandidate)) {
+        filePath = htmlCandidate;
+      } else {
+        filePath = path.join(outDir, 'index.html');
+      }
+    }
+
+    return net.fetch(pathToFileURL(filePath).toString());
+  });
+}
+
+function handleIpc<T>(channel: string, handler: (...args: any[]) => Promise<T> | T) {
+  ipcMain.handle(channel, async (_event, ...args) => {
+    try {
+      const data = await handler(...args);
+      return { success: true, data };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ';
+      return { success: false, error: message };
+    }
+  });
+}
+
+function registerIpcHandlers(): void {
+  // App Info
+  handleIpc('app:getInfo', () => ({
+    version: app.getVersion(),
+    dbPath: getDbPath(),
+    userDataPath: app.getPath('userData'),
+    platform: process.platform,
+  }));
+
+  handleIpc('app:openDataFolder', async () => {
+    await shell.openPath(app.getPath('userData'));
+  });
+
+  // Teachers
+  handleIpc('teachers:list', () => service.getTeachers());
+  handleIpc('teachers:create', (data) => service.createTeacher(data));
+  handleIpc('teachers:update', (id: number, data) => service.updateTeacher(id, data));
+  handleIpc('teachers:delete', (id: number) => service.deleteTeacher(id));
+
+  // Subjects
+  handleIpc('subjects:list', () => service.getSubjects());
+  handleIpc('subjects:create', (data) => service.createSubject(data));
+  handleIpc('subjects:update', (id: number, data) => service.updateSubject(id, data));
+  handleIpc('subjects:delete', (id: number) => service.deleteSubject(id));
+
+  // Classrooms
+  handleIpc('classrooms:list', () => service.getClassrooms());
+  handleIpc('classrooms:create', (data) => service.createClassroom(data));
+  handleIpc('classrooms:update', (id: number, data) => service.updateClassroom(id, data));
+  handleIpc('classrooms:delete', (id: number) => service.deleteClassroom(id));
+
+  // Time Slots
+  handleIpc('timeSlots:list', () => service.getTimeSlots());
+  handleIpc('timeSlots:create', (data) => service.createTimeSlot(data));
+  handleIpc('timeSlots:update', (id: number, data) => service.updateTimeSlot(id, data));
+  handleIpc('timeSlots:delete', (id: number) => service.deleteTimeSlot(id));
+
+  // Academic Years & Semesters
+  handleIpc('academicYears:list', () => service.getAcademicYears());
+  handleIpc('academicYears:create', (data) => service.createAcademicYear(data));
+  handleIpc('academicYears:setActive', (id: number) => service.setActiveAcademicYear(id));
+  handleIpc('academicYears:delete', (id: number) => service.deleteAcademicYear(id));
+
+  handleIpc('semesters:list', (yearId?: number) => service.getSemesters(yearId));
+  handleIpc('semesters:create', (data) => service.createSemester(data));
+  handleIpc('semesters:setActive', (id: number) => service.setActiveSemester(id));
+  handleIpc('semesters:delete', (id: number) => service.deleteSemester(id));
+
+  // Timetable
+  handleIpc('timetable:list', (filters) => service.getTimetable(filters || {}));
+  handleIpc('timetable:create', (data) => service.createTimetableEntry(data));
+  handleIpc('timetable:update', (id: number, data) => service.updateTimetableEntry(id, data));
+  handleIpc('timetable:move', (payload) => service.moveTimetableEntry(payload));
+  handleIpc('timetable:delete', (id: number) => service.deleteTimetableEntry(id));
+
+  // Reports
+  handleIpc('reports:workload', (filters) => service.getWorkloadReport(filters || {}));
+
+  // Excel Export
+  handleIpc('export:excel', async (options) => {
+    if (!mainWindow) throw new Error('Window not ready');
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'ส่งออกตารางสอนเป็นไฟล์ Excel',
+      defaultPath: `Teacher-Timetable-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      filters: [{ name: 'Excel Workbook', extensions: ['xlsx'] }],
+    });
+    if (result.canceled || !result.filePath) {
+      throw new Error('ยกเลิกการส่งออกไฟล์');
+    }
+    await exportTimetableToExcel(result.filePath, options || {});
+    return { filePath: result.filePath };
+  });
+
+  // PDF Export
+  handleIpc('export:pdf', async (options?: { landscape?: boolean; title?: string }) => {
+    if (!mainWindow) throw new Error('Window not ready');
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'บันทึกตารางสอนเป็นไฟล์ PDF',
+      defaultPath: `Teacher-Timetable-${new Date().toISOString().slice(0, 10)}.pdf`,
+      filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+    });
+    if (result.canceled || !result.filePath) {
+      throw new Error('ยกเลิกการบันทึก PDF');
+    }
+    const pdfBuffer = await mainWindow.webContents.printToPDF({
+      landscape: options?.landscape !== false,
+      pageSize: 'A4',
+      printBackground: true,
+      margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 },
+    });
+    fs.writeFileSync(result.filePath, pdfBuffer);
+    return { filePath: result.filePath };
+  });
+
+  // Native Print
+  handleIpc('export:print', () => {
+    if (!mainWindow) throw new Error('Window not ready');
+    mainWindow.webContents.print({ silent: false, printBackground: true });
+  });
+
+  // Settings
+  handleIpc('settings:get', () => service.getAppSettings());
+  handleIpc('settings:update', (data) => service.updateAppSettings(data || {}));
+
+  // Backup & Restore
+  handleIpc('backup:list', () => listDatabaseBackups());
+  handleIpc('backup:create', async (options?: { customLocation?: boolean; reason?: string }) => {
+    if (options?.customLocation && mainWindow) {
+      const result = await dialog.showSaveDialog(mainWindow, {
+        title: 'เลือกตำแหน่งบันทึกไฟล์สำรองฐานข้อมูล',
+        defaultPath: `teacher-timetable-backup-${new Date().toISOString().slice(0, 10)}.db`,
+        filters: [{ name: 'SQLite Database', extensions: ['db'] }],
+      });
+      if (result.canceled || !result.filePath) {
+        throw new Error('ยกเลิกการสำรองข้อมูล');
+      }
+      return createDatabaseBackup(result.filePath, 'custom');
+    }
+    return createDatabaseBackup(undefined, options?.reason || 'manual');
+  });
+
+  handleIpc('backup:restore', async (filePath?: string) => {
+    let targetPath = filePath;
+    if (!targetPath && mainWindow) {
+      const result = await dialog.showOpenDialog(mainWindow, {
+        title: 'เลือกไฟล์สำรองข้อมูล (.db) ที่ต้องการกู้คืน',
+        properties: ['openFile'],
+        filters: [{ name: 'SQLite Database', extensions: ['db'] }],
+      });
+      if (result.canceled || result.filePaths.length === 0) {
+        throw new Error('ยกเลิกการกู้คืนข้อมูล');
+      }
+      targetPath = result.filePaths[0];
+    }
+    if (!targetPath) throw new Error('ไม่ได้ระบุไฟล์สำรองข้อมูล');
+    await restoreDatabaseFromBackup(targetPath);
+    return { restoredFrom: targetPath };
+  });
+
+  handleIpc('backup:delete', (filePath: string) => {
+    const backupDir = path.join(app.getPath('userData'), 'backups');
+    const resolved = path.resolve(filePath);
+    if (!resolved.startsWith(path.resolve(backupDir))) {
+      throw new Error('ไม่อนุญาตให้ลบไฟล์นอกโฟลเดอร์สำรองข้อมูล');
+    }
+    if (fs.existsSync(resolved)) {
+      fs.unlinkSync(resolved);
+    }
+  });
+
+  // Auto Updater
+  handleIpc('updater:getStatus', () => getUpdateStatus());
+  handleIpc('updater:check', () => checkForUpdatesSafe());
+  handleIpc('updater:download', () => downloadUpdateSafe());
+  handleIpc('updater:install', () => installUpdateAndRestartSafe());
+}
+
+async function createMainWindow(): Promise<void> {
+  const iconPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'icon.ico')
+    : path.join(__dirname, '..', 'build', 'icon.ico');
+
+  mainWindow = new BrowserWindow({
+    width: 1360,
+    height: 860,
+    minWidth: 1024,
+    minHeight: 700,
+    title: 'Teacher Timetable - โปรแกรมจัดตารางเรียนและตารางสอน',
+    icon: fs.existsSync(iconPath) ? iconPath : undefined,
+    show: false,
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+    },
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow?.show();
+  });
+
+  // Block external navigation inside the app window
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) {
+      shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+
+  const isDev = !app.isPackaged && process.env.NODE_ENV !== 'production';
+  if (isDev) {
+    await mainWindow.loadURL('http://localhost:3000');
+  } else {
+    await mainWindow.loadURL('app://timetable/index.html');
+  }
+
+  initAutoUpdater(mainWindow);
+
+  // Silently check for updates after startup if enabled & online
+  const cfg = service.getAppSettings();
+  if (cfg.autoCheckUpdate && app.isPackaged) {
+    setTimeout(() => {
+      checkForUpdatesSafe().catch(() => {
+        // Never crash or hang if offline
+      });
+    }, 4000);
+  }
+}
+
+// Single instance lock so user doesn't open two conflicting DB windows
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
+  });
+
+  app.whenReady().then(async () => {
+    try {
+      await initDatabase(app.getPath('userData'));
+      registerOfflineStaticProtocol();
+      registerIpcHandlers();
+      await createMainWindow();
+    } catch (err) {
+      const logPath = path.join(app.getPath('userData'), 'startup-error.log');
+      fs.mkdirSync(path.dirname(logPath), { recursive: true });
+      fs.writeFileSync(logPath, String(err instanceof Error ? err.stack : err));
+      dialog.showErrorBox('Startup Error', String(err instanceof Error ? err.message : err));
+      app.quit();
+    }
+
+    app.on('activate', async () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        await createMainWindow();
+      }
+    });
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      closeDatabase();
+      app.quit();
+    }
+  });
+
+  app.on('before-quit', () => {
+    closeDatabase();
+  });
+}

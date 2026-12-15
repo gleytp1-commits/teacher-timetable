@@ -1,0 +1,81 @@
+import { contextBridge, ipcRenderer } from 'electron';
+
+// Whitelisted IPC bridge — never expose raw ipcRenderer or Node/SQLite to Renderer
+const electronAPI = {
+  // App Info
+  getAppInfo: () => ipcRenderer.invoke('app:getInfo'),
+  openDataFolder: () => ipcRenderer.invoke('app:openDataFolder'),
+
+  // Teachers
+  getTeachers: () => ipcRenderer.invoke('teachers:list'),
+  createTeacher: (data: unknown) => ipcRenderer.invoke('teachers:create', data),
+  updateTeacher: (id: number, data: unknown) => ipcRenderer.invoke('teachers:update', id, data),
+  deleteTeacher: (id: number) => ipcRenderer.invoke('teachers:delete', id),
+
+  // Subjects
+  getSubjects: () => ipcRenderer.invoke('subjects:list'),
+  createSubject: (data: unknown) => ipcRenderer.invoke('subjects:create', data),
+  updateSubject: (id: number, data: unknown) => ipcRenderer.invoke('subjects:update', id, data),
+  deleteSubject: (id: number) => ipcRenderer.invoke('subjects:delete', id),
+
+  // Classrooms
+  getClassrooms: () => ipcRenderer.invoke('classrooms:list'),
+  createClassroom: (data: unknown) => ipcRenderer.invoke('classrooms:create', data),
+  updateClassroom: (id: number, data: unknown) => ipcRenderer.invoke('classrooms:update', id, data),
+  deleteClassroom: (id: number) => ipcRenderer.invoke('classrooms:delete', id),
+
+  // Time Slots
+  getTimeSlots: () => ipcRenderer.invoke('timeSlots:list'),
+  createTimeSlot: (data: unknown) => ipcRenderer.invoke('timeSlots:create', data),
+  updateTimeSlot: (id: number, data: unknown) => ipcRenderer.invoke('timeSlots:update', id, data),
+  deleteTimeSlot: (id: number) => ipcRenderer.invoke('timeSlots:delete', id),
+
+  // Academic Years & Semesters
+  getAcademicYears: () => ipcRenderer.invoke('academicYears:list'),
+  createAcademicYear: (data: unknown) => ipcRenderer.invoke('academicYears:create', data),
+  setActiveAcademicYear: (id: number) => ipcRenderer.invoke('academicYears:setActive', id),
+  deleteAcademicYear: (id: number) => ipcRenderer.invoke('academicYears:delete', id),
+
+  getSemesters: (academicYearId?: number) => ipcRenderer.invoke('semesters:list', academicYearId),
+  createSemester: (data: unknown) => ipcRenderer.invoke('semesters:create', data),
+  setActiveSemester: (id: number) => ipcRenderer.invoke('semesters:setActive', id),
+  deleteSemester: (id: number) => ipcRenderer.invoke('semesters:delete', id),
+
+  // Timetable
+  getTimetable: (filters: unknown) => ipcRenderer.invoke('timetable:list', filters),
+  createTimetableEntry: (data: unknown) => ipcRenderer.invoke('timetable:create', data),
+  updateTimetableEntry: (id: number, data: unknown) => ipcRenderer.invoke('timetable:update', id, data),
+  moveTimetableEntry: (payload: unknown) => ipcRenderer.invoke('timetable:move', payload),
+  deleteTimetableEntry: (id: number) => ipcRenderer.invoke('timetable:delete', id),
+
+  // Reports & Exports
+  getWorkloadReport: (filters: unknown) => ipcRenderer.invoke('reports:workload', filters),
+  exportExcel: (options: unknown) => ipcRenderer.invoke('export:excel', options),
+  exportPdf: (options?: unknown) => ipcRenderer.invoke('export:pdf', options),
+  printCurrentView: () => ipcRenderer.invoke('export:print'),
+
+  // Settings
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  updateSettings: (data: unknown) => ipcRenderer.invoke('settings:update', data),
+
+  // Backup & Restore
+  listBackups: () => ipcRenderer.invoke('backup:list'),
+  createBackup: (options?: unknown) => ipcRenderer.invoke('backup:create', options),
+  restoreBackup: (filePath?: string) => ipcRenderer.invoke('backup:restore', filePath),
+  deleteBackup: (filePath: string) => ipcRenderer.invoke('backup:delete', filePath),
+
+  // Auto Updater
+  getUpdateStatus: () => ipcRenderer.invoke('updater:getStatus'),
+  checkForUpdates: () => ipcRenderer.invoke('updater:check'),
+  downloadUpdate: () => ipcRenderer.invoke('updater:download'),
+  installUpdateAndRestart: () => ipcRenderer.invoke('updater:install'),
+  onUpdateStatus: (callback: (status: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, status: unknown) => callback(status);
+    ipcRenderer.on('updater:status', listener);
+    return () => {
+      ipcRenderer.removeListener('updater:status', listener);
+    };
+  },
+};
+
+contextBridge.exposeInMainWorld('electronAPI', electronAPI);

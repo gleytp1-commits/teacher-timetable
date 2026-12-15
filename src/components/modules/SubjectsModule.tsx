@@ -1,0 +1,270 @@
+'use client';
+
+import React, { useState } from 'react';
+import { Plus, Pencil, Trash2, Search } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Dialog } from '@/components/ui/dialog';
+import { getElectronAPI, unwrap } from '@/lib/api';
+import type { Subject } from '@/types/timetable';
+
+interface SubjectsModuleProps {
+  subjects: Subject[];
+  onRefresh: () => Promise<void>;
+  onNotify: (msg: string, type?: 'success' | 'error') => void;
+}
+
+const emptyForm = {
+  code: '',
+  name: '',
+  shortName: '',
+  department: 'ทั่วไป',
+  credits: 1.5,
+  periodsPerWeek: 3,
+  color: '#4f46e5',
+};
+
+export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModuleProps) {
+  const [search, setSearch] = useState('');
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<Subject | null>(null);
+  const [form, setForm] = useState(emptyForm);
+  const [saving, setSaving] = useState(false);
+
+  const filtered = subjects.filter((s) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      s.code.toLowerCase().includes(q) ||
+      s.name.toLowerCase().includes(q) ||
+      s.department.toLowerCase().includes(q)
+    );
+  });
+
+  function openCreate() {
+    setEditing(null);
+    setForm(emptyForm);
+    setDialogOpen(true);
+  }
+
+  function openEdit(s: Subject) {
+    setEditing(s);
+    setForm({
+      code: s.code,
+      name: s.name,
+      shortName: s.shortName,
+      department: s.department,
+      credits: s.credits,
+      periodsPerWeek: s.periodsPerWeek,
+      color: s.color,
+    });
+    setDialogOpen(true);
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const api = getElectronAPI();
+      if (editing) {
+        await unwrap(api.updateSubject(editing.id, form));
+        onNotify('แก้ไขรายวิชาเรียบร้อยแล้ว', 'success');
+      } else {
+        await unwrap(api.createSubject(form));
+        onNotify('เพิ่มรายวิชาเรียบร้อยแล้ว', 'success');
+      }
+      setDialogOpen(false);
+      await onRefresh();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'บันทึกไม่สำเร็จ', 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(s: Subject) {
+    if (!window.confirm(`ยืนยันการลบรายวิชา ${s.code} ${s.name}?`)) return;
+    try {
+      await unwrap(getElectronAPI().deleteSubject(s.id));
+      onNotify('ลบรายวิชาเรียบร้อยแล้ว', 'success');
+      await onRefresh();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'ลบไม่สำเร็จ', 'error');
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+          <CardTitle>จัดการรายวิชา ({subjects.length} รายวิชา)</CardTitle>
+          <div className="flex items-center gap-2">
+            <div className="relative w-64">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="ค้นหารหัสวิชา หรือชื่อวิชา..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+            <Button size="sm" onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              เพิ่มรายวิชา
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b bg-slate-50 text-left text-xs font-semibold text-slate-600">
+                  <th className="px-3 py-2.5">รหัสวิชา</th>
+                  <th className="px-3 py-2.5">ชื่อรายวิชา</th>
+                  <th className="px-3 py-2.5">ชื่อย่อ</th>
+                  <th className="px-3 py-2.5">กลุ่มสาระฯ</th>
+                  <th className="px-3 py-2.5 text-center">หน่วยกิต</th>
+                  <th className="px-3 py-2.5 text-center">คาบ/สัปดาห์</th>
+                  <th className="px-3 py-2.5 text-right">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {filtered.map((s) => (
+                  <tr key={s.id} className="hover:bg-slate-50/70">
+                    <td className="px-3 py-2.5 font-mono text-xs font-semibold">{s.code}</td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: s.color }} />
+                        <span className="font-medium">{s.name}</span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5 text-slate-600">{s.shortName}</td>
+                    <td className="px-3 py-2.5 text-slate-600">{s.department}</td>
+                    <td className="px-3 py-2.5 text-center">{s.credits.toFixed(1)}</td>
+                    <td className="px-3 py-2.5 text-center font-semibold">{s.periodsPerWeek}</td>
+                    <td className="px-3 py-2.5 text-right">
+                      <div className="inline-flex gap-1">
+                        <Button variant="ghost" size="icon" onClick={() => openEdit(s)}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => handleDelete(s)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={7} className="py-8 text-center text-muted-foreground">
+                      ไม่พบข้อมูลรายวิชา
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Dialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title={editing ? 'แก้ไขรายวิชา' : 'เพิ่มรายวิชาใหม่'}
+      >
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <Label className="mb-1 block">รหัสวิชา</Label>
+              <Input
+                placeholder="เช่น ท21101"
+                value={form.code}
+                onChange={(e) => setForm({ ...form, code: e.target.value })}
+                required
+              />
+            </div>
+            <div>
+              <Label className="mb-1 block">ชื่อย่อ</Label>
+              <Input
+                placeholder="เช่น ไทย"
+                value={form.shortName}
+                onChange={(e) => setForm({ ...form, shortName: e.target.value })}
+                required
+              />
+            </div>
+            <div>
+              <Label className="mb-1 block">สีแสดงผลในตาราง</Label>
+              <Input
+                type="color"
+                value={form.color}
+                onChange={(e) => setForm({ ...form, color: e.target.value })}
+                className="h-9 p-1"
+              />
+            </div>
+          </div>
+
+          <div>
+            <Label className="mb-1 block">ชื่อรายวิชา</Label>
+            <Input
+              placeholder="เช่น ภาษาไทยพื้นฐาน"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+            />
+          </div>
+
+          <div>
+            <Label className="mb-1 block">กลุ่มสาระการเรียนรู้</Label>
+            <Input
+              value={form.department}
+              onChange={(e) => setForm({ ...form, department: e.target.value })}
+              required
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label className="mb-1 block">หน่วยกิต</Label>
+              <Input
+                type="number"
+                step="0.5"
+                min={0}
+                max={20}
+                value={form.credits}
+                onChange={(e) => setForm({ ...form, credits: Number(e.target.value) })}
+                required
+              />
+            </div>
+            <div>
+              <Label className="mb-1 block">จำนวนคาบ/สัปดาห์</Label>
+              <Input
+                type="number"
+                min={1}
+                max={30}
+                value={form.periodsPerWeek}
+                onChange={(e) => setForm({ ...form, periodsPerWeek: Number(e.target.value) })}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t pt-4">
+            <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+              ยกเลิก
+            </Button>
+            <Button type="submit" disabled={saving}>
+              {saving ? 'กำลังบันทึก...' : 'บันทึก'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </div>
+  );
+}

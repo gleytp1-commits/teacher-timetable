@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+dist-electron/
+release/
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.local
+npm-debug.log*
+*.log
+*.tsbuildinfo

@@ -1,0 +1,453 @@
+'use client';
+
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  LayoutDashboard,
+  CalendarDays,
+  Users,
+  BookOpen,
+  School,
+  Clock,
+  CalendarRange,
+  BarChart3,
+  Printer,
+  FileSpreadsheet,
+  DatabaseBackup,
+  Settings,
+  RefreshCw,
+  CheckCircle2,
+  AlertCircle,
+  GraduationCap,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { getElectronAPI, unwrap } from '@/lib/api';
+import type {
+  AcademicYear,
+  AppSettings,
+  Classroom,
+  Semester,
+  Subject,
+  Teacher,
+  TimeSlot,
+  TimetableEntry,
+  UpdateStatus,
+  WorkloadItem,
+} from '@/types/timetable';
+
+import { DashboardModule } from '@/components/modules/DashboardModule';
+import { TimetableModule } from '@/components/modules/TimetableModule';
+import { TeachersModule } from '@/components/modules/TeachersModule';
+import { SubjectsModule } from '@/components/modules/SubjectsModule';
+import { ClassroomsModule } from '@/components/modules/ClassroomsModule';
+import { TimeSlotsModule } from '@/components/modules/TimeSlotsModule';
+import { AcademicYearsModule } from '@/components/modules/AcademicYearsModule';
+import { WorkloadReportModule } from '@/components/modules/WorkloadReportModule';
+import { BackupRestoreModule } from '@/components/modules/BackupRestoreModule';
+import { SettingsModule } from '@/components/modules/SettingsModule';
+import { UpdateModule } from '@/components/modules/UpdateModule';
+
+type NavTab =
+  | 'dashboard'
+  | 'timetable'
+  | 'teachers'
+  | 'subjects'
+  | 'classrooms'
+  | 'timeslots'
+  | 'years'
+  | 'workload'
+  | 'backup'
+  | 'settings'
+  | 'updates';
+
+const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ className?: string }>; group: string }[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'หลัก' },
+  { id: 'timetable', label: 'ตารางสอน', icon: CalendarDays, group: 'หลัก' },
+  { id: 'workload', label: 'รายงานภาระงานสอน', icon: BarChart3, group: 'หลัก' },
+  { id: 'teachers', label: 'จัดการครู', icon: Users, group: 'ข้อมูลพื้นฐาน' },
+  { id: 'subjects', label: 'จัดการรายวิชา', icon: BookOpen, group: 'ข้อมูลพื้นฐาน' },
+  { id: 'classrooms', label: 'จัดการห้องเรียน', icon: School, group: 'ข้อมูลพื้นฐาน' },
+  { id: 'timeslots', label: 'จัดการเวลาเรียน', icon: Clock, group: 'ข้อมูลพื้นฐาน' },
+  { id: 'years', label: 'จัดการปีการศึกษา', icon: CalendarRange, group: 'ข้อมูลพื้นฐาน' },
+  { id: 'backup', label: 'สำรองและกู้คืนข้อมูล', icon: DatabaseBackup, group: 'ระบบ' },
+  { id: 'settings', label: 'ตั้งค่าโปรแกรม', icon: Settings, group: 'ระบบ' },
+  { id: 'updates', label: 'ตรวจสอบเวอร์ชัน', icon: RefreshCw, group: 'ระบบ' },
+];
+
+const defaultSettings: AppSettings = {
+  schoolName: 'โรงเรียนสาธิตพัฒนาการ',
+  schoolAddress: '',
+  directorName: '',
+  academicHeadName: '',
+  workingDays: [1, 2, 3, 4, 5],
+  autoCheckUpdate: true,
+  githubOwner: 'school-dev',
+  githubRepo: 'teacher-timetable',
+};
+
+export default function TeacherTimetableApp() {
+  const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [loading, setLoading] = useState(true);
+  const [appVersion, setAppVersion] = useState('1.0.0');
+  const [dbPath, setDbPath] = useState('');
+
+  // Data state
+  const [settings, setSettings] = useState<AppSettings>(defaultSettings);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [classrooms, setClassrooms] = useState<Classroom[]>([]);
+  const [timeSlots, setTimeSlots] = useState<TimeSlot[]>([]);
+  const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
+  const [semesters, setSemesters] = useState<Semester[]>([]);
+  const [entries, setEntries] = useState<TimetableEntry[]>([]);
+  const [workload, setWorkload] = useState<WorkloadItem[]>([]);
+
+  // Updater status
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({
+    state: 'idle',
+    currentVersion: '1.0.0',
+  });
+
+  // Toast notification
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+  const notify = useCallback((message: string, type: 'success' | 'error' = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => {
+      setToast((prev) => (prev?.message === message ? null : prev));
+    }, 4000);
+  }, []);
+
+  const loadAllData = useCallback(async () => {
+    try {
+      const api = getElectronAPI();
+      const [info, cfg, tList, sList, cList, slotList, yList, semList] = await Promise.all([
+        unwrap(api.getAppInfo()),
+        unwrap(api.getSettings()),
+        unwrap(api.getTeachers()),
+        unwrap(api.getSubjects()),
+        unwrap(api.getClassrooms()),
+        unwrap(api.getTimeSlots()),
+        unwrap(api.getAcademicYears()),
+        unwrap(api.getSemesters()),
+      ]);
+
+      setAppVersion(info.version);
+      setDbPath(info.dbPath);
+      setSettings(cfg);
+      setTeachers(tList);
+      setSubjects(sList);
+      setClassrooms(cList);
+      setTimeSlots(slotList);
+      setAcademicYears(yList);
+      setSemesters(semList);
+
+      const actYear = yList.find((y) => y.isActive) || yList[0];
+      const actSem =
+        semList.find((s) => s.isActive && (!actYear || s.academicYearId === actYear.id)) ||
+        semList.find((s) => s.academicYearId === actYear?.id);
+
+      const filters = {
+        academicYearId: actYear?.id,
+        semesterId: actSem?.id,
+      };
+
+      const [ttEntries, wlReport] = await Promise.all([
+        unwrap(api.getTimetable(filters)),
+        unwrap(api.getWorkloadReport(filters)),
+      ]);
+      setEntries(ttEntries);
+      setWorkload(wlReport);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'ไม่สามารถโหลดข้อมูลจากฐานข้อมูลได้', 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    loadAllData();
+    if (typeof window !== 'undefined' && window.electronAPI) {
+      window.electronAPI.getUpdateStatus().then((res) => {
+        if (res.success && res.data) setUpdateStatus(res.data);
+      });
+      const unsub = window.electronAPI.onUpdateStatus((status) => {
+        setUpdateStatus(status);
+        if (status.state === 'available') {
+          notify(`พบอัปเดตเวอร์ชันใหม่ v${status.availableVersion}`, 'success');
+        }
+      });
+      return unsub;
+    }
+  }, [loadAllData, notify]);
+
+  const activeYear = academicYears.find((y) => y.isActive) || academicYears[0];
+  const activeSemester =
+    semesters.find((s) => s.isActive && (!activeYear || s.academicYearId === activeYear.id)) ||
+    semesters.find((s) => s.academicYearId === activeYear?.id);
+
+  async function handleExportExcel(extra?: { teacherId?: number; classroomId?: number; title?: string }) {
+    try {
+      const res = await unwrap(
+        getElectronAPI().exportExcel({
+          academicYearId: activeYear?.id,
+          semesterId: activeSemester?.id,
+          ...extra,
+        })
+      );
+      notify(`ส่งออกไฟล์ Excel สำเร็จ: ${res.filePath}`, 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'ส่งออก Excel ไม่สำเร็จ';
+      if (!msg.includes('ยกเลิก')) notify(msg, 'error');
+    }
+  }
+
+  async function handleExportPdf() {
+    try {
+      const res = await unwrap(getElectronAPI().exportPdf({ landscape: true }));
+      notify(`บันทึกไฟล์ PDF สำเร็จ: ${res.filePath}`, 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'บันทึก PDF ไม่สำเร็จ';
+      if (!msg.includes('ยกเลิก')) notify(msg, 'error');
+    }
+  }
+
+  async function handlePrint() {
+    try {
+      await unwrap(getElectronAPI().printCurrentView());
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'ไม่สามารถพิมพ์ได้', 'error');
+    }
+  }
+
+  const groups = ['หลัก', 'ข้อมูลพื้นฐาน', 'ระบบ'];
+
+  return (
+    <div className="flex min-h-screen bg-slate-100/70">
+      {/* Sidebar */}
+      <aside className="no-print flex w-64 shrink-0 flex-col border-r bg-white shadow-xs">
+        <div className="flex items-center gap-3 border-b px-5 py-4">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
+            <GraduationCap className="h-6 w-6" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-sm font-bold text-slate-900">Teacher Timetable</h1>
+            <p className="truncate text-[11px] text-muted-foreground">v{appVersion} • Offline SQLite</p>
+          </div>
+        </div>
+
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+          {groups.map((groupName) => (
+            <div key={groupName}>
+              <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                {groupName}
+              </p>
+              <div className="space-y-0.5">
+                {NAV_ITEMS.filter((i) => i.group === groupName).map((item) => {
+                  const Icon = item.icon;
+                  const active = activeTab === item.id;
+                  const showUpdateDot =
+                    item.id === 'updates' &&
+                    (updateStatus.state === 'available' || updateStatus.state === 'downloaded');
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveTab(item.id)}
+                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition ${
+                        active
+                          ? 'bg-blue-50 text-blue-700'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className={`h-4 w-4 ${active ? 'text-blue-600' : 'text-slate-400'}`} />
+                        {item.label}
+                      </span>
+                      {showUpdateDot && (
+                        <span className="h-2 w-2 rounded-full bg-emerald-500" title="มีเวอร์ชันใหม่" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        {/* Quick Export Actions in Sidebar Footer */}
+        <div className="border-t bg-slate-50/80 p-3 space-y-2">
+          <div className="grid grid-cols-2 gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-xs"
+              onClick={() => {
+                setActiveTab('timetable');
+                setTimeout(handleExportPdf, 150);
+              }}
+            >
+              <Printer className="h-3.5 w-3.5 text-rose-600" />
+              พิมพ์ PDF
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-xs"
+              onClick={() => handleExportExcel()}
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+              Excel
+            </Button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Bar */}
+        <header className="no-print sticky top-0 z-20 flex items-center justify-between border-b bg-white/95 px-6 py-3 backdrop-blur">
+          <div className="flex items-center gap-3">
+            <h2 className="text-base font-bold text-slate-900">
+              {NAV_ITEMS.find((i) => i.id === activeTab)?.label || 'Dashboard'}
+            </h2>
+            {activeYear && activeSemester && (
+              <Badge variant="secondary" className="text-xs">
+                {activeSemester.name} / {activeYear.year}
+              </Badge>
+            )}
+          </div>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="hidden sm:inline">{settings.schoolName}</span>
+            {(updateStatus.state === 'available' || updateStatus.state === 'downloaded') && (
+              <Button size="sm" variant="default" className="h-7 text-xs" onClick={() => setActiveTab('updates')}>
+                มีอัปเดต v{updateStatus.availableVersion}
+              </Button>
+            )}
+          </div>
+        </header>
+
+        {/* Workspace Content */}
+        <main className="flex-1 p-6">
+          {loading ? (
+            <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+              กำลังโหลดฐานข้อมูลตารางสอน...
+            </div>
+          ) : (
+            <>
+              {activeTab === 'dashboard' && (
+                <DashboardModule
+                  settings={settings}
+                  activeYear={activeYear}
+                  activeSemester={activeSemester}
+                  teachers={teachers}
+                  subjects={subjects}
+                  classrooms={classrooms}
+                  timeSlots={timeSlots}
+                  entries={entries}
+                  workload={workload}
+                  onNavigate={(tab) => setActiveTab(tab as NavTab)}
+                  onExportExcel={() => handleExportExcel()}
+                  onExportPdf={() => {
+                    setActiveTab('timetable');
+                    setTimeout(handleExportPdf, 150);
+                  }}
+                />
+              )}
+
+              {activeTab === 'timetable' && (
+                <TimetableModule
+                  settings={settings}
+                  activeYear={activeYear}
+                  activeSemester={activeSemester}
+                  teachers={teachers}
+                  subjects={subjects}
+                  classrooms={classrooms}
+                  timeSlots={timeSlots}
+                  entries={entries}
+                  onRefresh={loadAllData}
+                  onNotify={notify}
+                  onExportExcel={(f) => handleExportExcel(f)}
+                  onExportPdf={handleExportPdf}
+                  onPrint={handlePrint}
+                />
+              )}
+
+              {activeTab === 'teachers' && (
+                <TeachersModule teachers={teachers} onRefresh={loadAllData} onNotify={notify} />
+              )}
+
+              {activeTab === 'subjects' && (
+                <SubjectsModule subjects={subjects} onRefresh={loadAllData} onNotify={notify} />
+              )}
+
+              {activeTab === 'classrooms' && (
+                <ClassroomsModule
+                  classrooms={classrooms}
+                  teachers={teachers}
+                  onRefresh={loadAllData}
+                  onNotify={notify}
+                />
+              )}
+
+              {activeTab === 'timeslots' && (
+                <TimeSlotsModule timeSlots={timeSlots} onRefresh={loadAllData} onNotify={notify} />
+              )}
+
+              {activeTab === 'years' && (
+                <AcademicYearsModule
+                  academicYears={academicYears}
+                  semesters={semesters}
+                  onRefresh={loadAllData}
+                  onNotify={notify}
+                />
+              )}
+
+              {activeTab === 'workload' && (
+                <WorkloadReportModule
+                  settings={settings}
+                  activeYear={activeYear}
+                  activeSemester={activeSemester}
+                  workload={workload}
+                  onExportExcel={() => handleExportExcel()}
+                  onExportPdf={handleExportPdf}
+                  onPrint={handlePrint}
+                />
+              )}
+
+              {activeTab === 'backup' && (
+                <BackupRestoreModule dbPath={dbPath} onRefreshAll={loadAllData} onNotify={notify} />
+              )}
+
+              {activeTab === 'settings' && (
+                <SettingsModule settings={settings} onRefresh={loadAllData} onNotify={notify} />
+              )}
+
+              {activeTab === 'updates' && (
+                <UpdateModule status={updateStatus} appVersion={appVersion} onNotify={notify} />
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          className={`no-print fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-lg border px-4 py-3 text-sm font-medium shadow-lg ${
+            toast.type === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-800'
+              : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+          }`}
+        >
+          {toast.type === 'error' ? (
+            <AlertCircle className="h-4 w-4 shrink-0" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          )}
+          <span>{toast.message}</span>
+        </div>
+      )}
+    </div>
+  );
+}
