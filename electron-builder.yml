@@ -45,3 +45,4 @@ publish:
   - provider: github
     owner: gleytp1-commits
     repo: teacher-timetable
+    releaseType: release
