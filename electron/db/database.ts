@@ -85,6 +85,8 @@ export async function initDatabase(userDataPath: string): Promise<{ db: AppDatab
   await openConnection();
   createTablesIfNotExist();
   seedInitialDataIfEmpty();
+  // Migrate placeholder GitHub owner from initial build to real repository owner
+  getRawSqlite().run("UPDATE settings SET value = 'gleytp1-commits' WHERE key = 'githubOwner' AND value = 'school-dev'");
   persistDatabase();
 
   return { db: drizzleInstance!, dbPath: currentDbPath };
@@ -238,7 +240,7 @@ function seedInitialDataIfEmpty(): void {
     academicHeadName: 'นางสาววิภาดา พัฒนา',
     workingDays: JSON.stringify([1, 2, 3, 4, 5]),
     autoCheckUpdate: 'true',
-    githubOwner: 'school-dev',
+    githubOwner: 'gleytp1-commits',
     githubRepo: 'teacher-timetable',
   };
   for (const [k, v] of Object.entries(defaultSettings)) {

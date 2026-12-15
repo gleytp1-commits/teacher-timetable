@@ -49,6 +49,34 @@ export function getUpdateStatus(): UpdaterStatusPayload {
   return currentStatus;
 }
 
+function formatUpdaterError(rawMsg: string): { state: 'offline' | 'error'; message: string } {
+  const isNetworkErr =
+    !net.isOnline() ||
+    /ENOTFOUND|ERR_INTERNET_DISCONNECTED|ETIMEDOUT|ECONNREFUSED|net::ERR/i.test(rawMsg);
+
+  if (isNetworkErr) {
+    return {
+      state: 'offline',
+      message:
+        'ไม่สามารถตรวจสอบอัปเดตได้ (ไม่มีการเชื่อมต่ออินเทอร์เน็ต) โปรแกรมยังคงใช้งานออฟไลน์ได้ตามปกติ',
+    };
+  }
+
+  if (/\b404\b|releases\.atom|No published versions/i.test(rawMsg)) {
+    return {
+      state: 'error',
+      message:
+        'ไม่พบคลัง GitHub Repository หรือยังไม่มีเวอร์ชันที่เผยแพร่ (404) — กรุณาตั้งค่า GitHub Owner / Repository ให้ตรงกับคลังจริงในเมนู "ตั้งค่าโปรแกรม" และเผยแพร่ Release บน GitHub',
+    };
+  }
+
+  const firstLine = rawMsg.split('\n')[0].slice(0, 220);
+  return {
+    state: 'error',
+    message: `ไม่สามารถตรวจสอบอัปเดตได้: ${firstLine}`,
+  };
+}
+
 function normalizeReleaseNotes(notes: unknown): string {
   if (!notes) return 'ปรับปรุงประสิทธิภาพและแก้ไขข้อผิดพลาดทั่วไป';
   if (typeof notes === 'string') return notes;
@@ -136,16 +164,7 @@ export function initAutoUpdater(win: BrowserWindow): void {
 
   autoUpdater.on('error', (err) => {
     const rawMsg = err?.message || 'เกิดข้อผิดพลาดในการตรวจสอบอัปเดต';
-    const isNetworkErr =
-      !net.isOnline() ||
-      /ENOTFOUND|ERR_INTERNET_DISCONNECTED|ETIMEDOUT|ECONNREFUSED|net::ERR/i.test(rawMsg);
-
-    broadcastStatus({
-      state: isNetworkErr ? 'offline' : 'error',
-      message: isNetworkErr
-        ? 'ไม่สามารถตรวจสอบอัปเดตได้ (ไม่มีการเชื่อมต่ออินเทอร์เน็ต) โปรแกรมยังคงใช้งานออฟไลน์ได้ตามปกติ'
-        : `ไม่สามารถตรวจสอบอัปเดตได้: ${rawMsg}`,
-    });
+    broadcastStatus(formatUpdaterError(rawMsg));
   });
 }
 
@@ -181,12 +200,7 @@ export async function checkForUpdatesSafe(): Promise<UpdaterStatusPayload> {
     return currentStatus;
   } catch (err) {
     const message = err instanceof Error ? err.message : 'ไม่สามารถตรวจสอบอัปเดตได้';
-    return broadcastStatus({
-      state: !net.isOnline() ? 'offline' : 'error',
-      message: !net.isOnline()
-        ? 'ไม่มีการเชื่อมต่ออินเทอร์เน็ต ไม่สามารถตรวจสอบอัปเดตได้'
-        : `ไม่สามารถตรวจสอบอัปเดตได้: ${message}`,
-    });
+    return broadcastStatus(formatUpdaterError(message));
   }
 }
 

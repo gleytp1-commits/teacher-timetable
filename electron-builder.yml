@@ -43,5 +43,5 @@ nsis:
 
 publish:
   - provider: github
-    owner: school-dev
+    owner: gleytp1-commits
     repo: teacher-timetable

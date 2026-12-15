@@ -137,7 +137,7 @@ export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModule
               <Input
                 value={form.githubOwner}
                 onChange={(e) => setForm({ ...form, githubOwner: e.target.value })}
-                placeholder="school-dev"
+                placeholder="gleytp1-commits"
               />
             </div>
             <div>

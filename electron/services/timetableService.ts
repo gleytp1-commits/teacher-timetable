@@ -645,7 +645,7 @@ export function getAppSettings() {
     academicHeadName: map.get('academicHeadName') || '',
     workingDays,
     autoCheckUpdate: (map.get('autoCheckUpdate') || 'true') === 'true',
-    githubOwner: map.get('githubOwner') || 'school-dev',
+    githubOwner: map.get('githubOwner') || 'gleytp1-commits',
     githubRepo: map.get('githubRepo') || 'teacher-timetable',
   };
 }

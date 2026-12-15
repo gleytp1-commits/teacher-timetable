@@ -85,7 +85,7 @@ const defaultSettings: AppSettings = {
   academicHeadName: '',
   workingDays: [1, 2, 3, 4, 5],
   autoCheckUpdate: true,
-  githubOwner: 'school-dev',
+  githubOwner: 'gleytp1-commits',
   githubRepo: 'teacher-timetable',
 };
 
