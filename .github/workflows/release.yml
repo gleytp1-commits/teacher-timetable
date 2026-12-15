@@ -25,8 +25,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run automated verification tests
-        run: npm run build && node scripts/verify-app.mjs
+      - name: Typecheck and run automated verification tests
+        run: npm run typecheck && npm test
+
+      - name: Build application (Next.js + Electron)
+        run: npm run build
 
       - name: Build & Publish Windows Installer (Setup.exe) to GitHub Releases
         env:
