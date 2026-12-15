@@ -18,9 +18,13 @@ import {
   CheckCircle2,
   AlertCircle,
   GraduationCap,
+  Download,
+  RotateCw,
+  Sparkles,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
 import { getElectronAPI, unwrap } from '@/lib/api';
 import type {
   AcademicYear,
@@ -326,6 +330,84 @@ export default function TeacherTimetableApp() {
             )}
           </div>
         </header>
+
+        {/* Global Auto-Update Banner (visible on any page when update is available/downloading/downloaded) */}
+        {(updateStatus.state === 'available' ||
+          updateStatus.state === 'downloading' ||
+          updateStatus.state === 'downloaded') && (
+          <div className="no-print border-b border-blue-200 bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-2.5 text-white shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-sm">
+                <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
+                {updateStatus.state === 'available' && (
+                  <span>
+                    พบเวอร์ชันใหม่ <strong>v{updateStatus.availableVersion}</strong> พร้อมให้อัปเดต
+                  </span>
+                )}
+                {updateStatus.state === 'downloading' && (
+                  <div className="flex items-center gap-3">
+                    <span>กำลังดาวน์โหลด v{updateStatus.availableVersion} ({updateStatus.progressPercent ?? 0}%)</span>
+                    <Progress
+                      value={updateStatus.progressPercent ?? 0}
+                      className="h-2 w-36 bg-white/25"
+                      indicatorClassName="bg-amber-300"
+                    />
+                  </div>
+                )}
+                {updateStatus.state === 'downloaded' && (
+                  <span>
+                    ดาวน์โหลด <strong>v{updateStatus.availableVersion}</strong> เสร็จแล้ว (ระบบจะสำรองฐานข้อมูลอัตโนมัติก่อนติดตั้ง)
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {updateStatus.state === 'available' && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 text-xs text-white hover:bg-white/15 hover:text-white"
+                      onClick={() => setActiveTab('updates')}
+                    >
+                      ดูรายละเอียด
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="h-7 bg-white text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                      onClick={async () => {
+                        try {
+                          await unwrap(getElectronAPI().downloadUpdate());
+                        } catch (err) {
+                          notify(err instanceof Error ? err.message : 'ดาวน์โหลดไม่สำเร็จ', 'error');
+                        }
+                      }}
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      ดาวน์โหลดอัปเดต
+                    </Button>
+                  </>
+                )}
+                {updateStatus.state === 'downloaded' && (
+                  <Button
+                    size="sm"
+                    className="h-7 bg-emerald-400 text-xs font-bold text-emerald-950 hover:bg-emerald-300"
+                    onClick={async () => {
+                      try {
+                        await unwrap(getElectronAPI().installUpdateAndRestart());
+                      } catch (err) {
+                        notify(err instanceof Error ? err.message : 'ติดตั้งไม่สำเร็จ', 'error');
+                      }
+                    }}
+                  >
+                    <RotateCw className="h-3.5 w-3.5" />
+                    Install and Restart
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Workspace Content */}
         <main className="flex-1 p-6">
