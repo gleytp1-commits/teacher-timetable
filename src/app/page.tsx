@@ -21,6 +21,8 @@ import {
   Download,
   RotateCw,
   Sparkles,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -91,6 +93,7 @@ const defaultSettings: AppSettings = {
 
 export default function TeacherTimetableApp() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [appVersion, setAppVersion] = useState('1.0.0');
   const [dbPath, setDbPath] = useState('');
@@ -170,6 +173,27 @@ export default function TeacherTimetableApp() {
   }, [notify]);
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('teacher-timetable:sidebar-collapsed');
+      if (saved === 'true') setSidebarCollapsed(true);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('teacher-timetable:sidebar-collapsed', String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
     loadAllData();
     if (typeof window !== 'undefined' && window.electronAPI) {
       window.electronAPI.getUpdateStatus().then((res) => {
@@ -228,24 +252,50 @@ export default function TeacherTimetableApp() {
 
   return (
     <div className="flex min-h-screen bg-slate-100/70">
-      {/* Sidebar */}
-      <aside className="no-print flex w-64 shrink-0 flex-col border-r bg-white shadow-xs">
-        <div className="flex items-center gap-3 border-b px-5 py-4">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
-            <GraduationCap className="h-6 w-6" />
+      {/* Collapsible Sidebar */}
+      <aside
+        className={`no-print flex shrink-0 flex-col border-r bg-white shadow-xs transition-all duration-200 ${
+          sidebarCollapsed ? 'w-[72px]' : 'w-64'
+        }`}
+      >
+        <div
+          className={`flex items-center border-b py-4 ${
+            sidebarCollapsed ? 'justify-center px-2' : 'justify-between gap-2 px-4'
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
+              <GraduationCap className="h-6 w-6" />
+            </div>
+            {!sidebarCollapsed && (
+              <div className="min-w-0">
+                <h1 className="truncate text-sm font-bold text-slate-900">Teacher Timetable</h1>
+                <p className="truncate text-[11px] text-muted-foreground">v{appVersion} • Offline SQLite</p>
+              </div>
+            )}
           </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-sm font-bold text-slate-900">Teacher Timetable</h1>
-            <p className="truncate text-[11px] text-muted-foreground">v{appVersion} • Offline SQLite</p>
-          </div>
+          {!sidebarCollapsed && (
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              title="ย่อแถบเมนูด้านซ้าย"
+              className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-          {groups.map((groupName) => (
+        <nav className={`flex-1 space-y-4 overflow-y-auto py-4 ${sidebarCollapsed ? 'px-2' : 'px-3'}`}>
+          {groups.map((groupName, gIdx) => (
             <div key={groupName}>
-              <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                {groupName}
-              </p>
+              {sidebarCollapsed ? (
+                gIdx > 0 && <div className="mx-2 mb-3 border-t border-slate-100" />
+              ) : (
+                <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  {groupName}
+                </p>
+              )}
               <div className="space-y-0.5">
                 {NAV_ITEMS.filter((i) => i.group === groupName).map((item) => {
                   const Icon = item.icon;
@@ -258,18 +308,28 @@ export default function TeacherTimetableApp() {
                       key={item.id}
                       type="button"
                       onClick={() => setActiveTab(item.id)}
-                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition ${
+                      title={item.label}
+                      className={`relative flex w-full items-center rounded-lg text-sm font-medium transition ${
+                        sidebarCollapsed
+                          ? 'justify-center px-0 py-2.5'
+                          : 'justify-between px-3 py-2'
+                      } ${
                         active
                           ? 'bg-blue-50 text-blue-700'
                           : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                       }`}
                     >
                       <span className="flex items-center gap-2.5">
-                        <Icon className={`h-4 w-4 ${active ? 'text-blue-600' : 'text-slate-400'}`} />
-                        {item.label}
+                        <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-blue-600' : 'text-slate-400'}`} />
+                        {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                       </span>
                       {showUpdateDot && (
-                        <span className="h-2 w-2 rounded-full bg-emerald-500" title="มีเวอร์ชันใหม่" />
+                        <span
+                          className={`h-2 w-2 rounded-full bg-emerald-500 ${
+                            sidebarCollapsed ? 'absolute right-2 top-2' : ''
+                          }`}
+                          title="มีเวอร์ชันใหม่"
+                        />
                       )}
                     </button>
                   );
@@ -280,30 +340,56 @@ export default function TeacherTimetableApp() {
         </nav>
 
         {/* Quick Export Actions in Sidebar Footer */}
-        <div className="border-t bg-slate-50/80 p-3 space-y-2">
-          <div className="grid grid-cols-2 gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-xs"
-              onClick={() => {
-                setActiveTab('timetable');
-                setTimeout(handleExportPdf, 150);
-              }}
-            >
-              <Printer className="h-3.5 w-3.5 text-rose-600" />
-              พิมพ์ PDF
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-xs"
-              onClick={() => handleExportExcel()}
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-              Excel
-            </Button>
-          </div>
+        <div className="border-t bg-slate-50/80 p-2.5">
+          {sidebarCollapsed ? (
+            <div className="flex flex-col items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-9 w-9"
+                title="พิมพ์ PDF"
+                onClick={() => {
+                  setActiveTab('timetable');
+                  setTimeout(handleExportPdf, 150);
+                }}
+              >
+                <Printer className="h-4 w-4 text-rose-600" />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-9 w-9"
+                title="ส่งออก Excel"
+                onClick={() => handleExportExcel()}
+              >
+                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-xs"
+                onClick={() => {
+                  setActiveTab('timetable');
+                  setTimeout(handleExportPdf, 150);
+                }}
+              >
+                <Printer className="h-3.5 w-3.5 text-rose-600" />
+                พิมพ์ PDF
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-xs"
+                onClick={() => handleExportExcel()}
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                Excel
+              </Button>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -312,6 +398,19 @@ export default function TeacherTimetableApp() {
         {/* Top Bar */}
         <header className="no-print sticky top-0 z-20 flex items-center justify-between border-b bg-white/95 px-6 py-3 backdrop-blur">
           <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              onClick={toggleSidebar}
+              title={sidebarCollapsed ? 'ขยายแถบเมนูด้านซ้าย' : 'ย่อแถบเมนูด้านซ้าย'}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="h-4 w-4 text-blue-600" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </Button>
             <h2 className="text-base font-bold text-slate-900">
               {NAV_ITEMS.find((i) => i.id === activeTab)?.label || 'Dashboard'}
             </h2>
