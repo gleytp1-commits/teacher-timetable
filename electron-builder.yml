@@ -18,6 +18,10 @@ extraResources:
     to: icon.ico
   - from: node_modules/sql.js/dist/sql-wasm.wasm
     to: sql-wasm.wasm
+  - from: build/solver/timetable-solver.exe
+    to: solver/timetable-solver.exe
+  - from: build/fonts
+    to: fonts
 
 win:
   target:

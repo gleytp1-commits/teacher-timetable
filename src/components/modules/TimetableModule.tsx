@@ -135,6 +135,7 @@ interface TimetableModuleProps {
   onExportExcel: (filters: { teacherId?: number; classroomId?: number; title?: string }) => void;
   onExportPdf: () => void;
   onPrint: () => void;
+  onOpenAutoGenerator?: () => void;
 }
 
 export function TimetableModule({
@@ -151,6 +152,7 @@ export function TimetableModule({
   onExportExcel,
   onExportPdf,
   onPrint,
+  onOpenAutoGenerator,
 }: TimetableModuleProps) {
   const [viewMode, setViewMode] = useState<'classroom' | 'teacher' | 'all'>('classroom');
   const [selectedClassroomId, setSelectedClassroomId] = useState<string>(
@@ -262,7 +264,7 @@ export function TimetableModule({
   const currentSubtitle = useMemo(() => {
     if (viewMode === 'classroom') {
       const cls = classrooms.find((c) => c.id === Number(effectiveClassroomId));
-      return cls ? `${cls.gradeLevel} • ห้องประจำ ${cls.roomNumber} (${cls.building})` : '';
+      return cls ? cls.gradeLevel : '';
     }
     if (viewMode === 'teacher') {
       const t = teachers.find((x) => x.id === Number(effectiveTeacherId));
@@ -772,6 +774,22 @@ export function TimetableModule({
     }
   }
 
+  async function handleToggleLock(entry: TimetableEntry) {
+    try {
+      const nextLocked = !entry.isLocked;
+      await unwrap(getElectronAPI().toggleTimetableEntryLock(entry.id, nextLocked));
+      await onRefresh();
+      onNotify(
+        nextLocked
+          ? `ล็อกคาบ ${entry.subjectShortName || entry.subjectName} แล้ว (จะคงไว้เมื่อจัดตารางอัตโนมัติ)`
+          : `ปลดล็อกคาบ ${entry.subjectShortName || entry.subjectName} แล้ว`,
+        'success'
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'ไม่สามารถเปลี่ยนสถานะล็อกได้', 'error');
+    }
+  }
+
   async function handleSaveEntry(e: React.FormEvent) {
     e.preventDefault();
     if (!activeYear || !activeSemester) {
@@ -899,7 +917,7 @@ export function TimetableModule({
                 >
                   {classrooms.map((c) => (
                     <option key={c.id} value={c.id}>
-                      ห้อง {c.name} (ห้อง {c.roomNumber})
+                      ห้อง {c.name}
                     </option>
                   ))}
                 </Select>
@@ -1081,9 +1099,16 @@ export function TimetableModule({
             {/* Title Header */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-50/80 via-white to-blue-50/40 px-5 py-3.5">
               <div className="flex items-center gap-3">
-                <div className="no-print flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600/10 text-blue-600">
-                  <CalendarDays className="h-5 w-5" />
-                </div>
+                {settings.schoolLogo ? (
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white p-1 shadow-2xs">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={settings.schoolLogo} alt="โลโก้โรงเรียน" className="h-full w-full object-contain" />
+                  </div>
+                ) : (
+                  <div className="no-print flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600/10 text-blue-600">
+                    <CalendarDays className="h-5 w-5" />
+                  </div>
+                )}
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-base font-bold tracking-tight text-slate-900">{currentTitle}</h2>
@@ -1111,34 +1136,34 @@ export function TimetableModule({
             </div>
 
             {/* Timetable Table */}
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
+            <div className="w-full overflow-hidden">
+              <table className="w-full table-fixed border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200/80 bg-slate-50/90">
-                    <th className="w-28 border-r border-slate-200/70 px-3.5 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500">
+                    <th className="w-20 border-r border-slate-200/70 px-2 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500">
                       วัน / คาบ
                     </th>
                     {timeSlots.map((slot) => (
                       <th
                         key={slot.id}
-                        className={`border-r border-slate-200/70 px-2.5 py-3 text-center last:border-r-0 ${
-                          slot.isBreak ? 'w-[70px] min-w-[70px] bg-amber-50/60' : 'min-w-[144px]'
+                        className={`border-r border-slate-200/70 px-1 py-2 text-center last:border-r-0 ${
+                          slot.isBreak ? 'w-[54px] bg-amber-50/60' : ''
                         }`}
                       >
                         <div
-                          className={`inline-flex items-center justify-center gap-1.5 text-sm font-bold ${
+                          className={`inline-flex items-center justify-center gap-1 truncate text-xs font-bold ${
                             slot.isBreak ? 'text-amber-700' : 'text-slate-800'
                           }`}
                         >
-                          {slot.isBreak && <Coffee className="h-3.5 w-3.5" />}
-                          <span>{slot.name}</span>
+                          {slot.isBreak && <Coffee className="h-3 w-3 shrink-0" />}
+                          <span className="truncate">{slot.name}</span>
                         </div>
                       </th>
                     ))}
                   </tr>
 
                   <tr className="border-b border-slate-200 bg-white">
-                    <th className="border-r border-slate-200/70 px-3.5 py-2 text-left text-[11px] font-medium text-slate-400">
+                    <th className="border-r border-slate-200/70 px-2 py-1.5 text-left text-[10px] font-medium text-slate-400">
                       <span className="inline-flex items-center gap-1">
                         <Clock className="h-3 w-3" />
                         เวลา
@@ -1147,12 +1172,12 @@ export function TimetableModule({
                     {timeSlots.map((slot) => (
                       <th
                         key={`time-${slot.id}`}
-                        className={`border-r border-slate-200/70 px-2 py-2 text-center last:border-r-0 ${
+                        className={`border-r border-slate-200/70 px-1 py-1.5 text-center last:border-r-0 ${
                           slot.isBreak ? 'bg-amber-50/40' : ''
                         }`}
                       >
                         <span
-                          className={`inline-block rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                          className={`inline-block whitespace-nowrap rounded px-1 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
                             slot.isBreak
                               ? 'bg-amber-100/70 text-amber-800'
                               : 'bg-slate-100 text-slate-600'
@@ -1173,16 +1198,16 @@ export function TimetableModule({
                     return (
                       <tr key={day.id} className={`transition-colors ${dayStyle.rowHover}`}>
                         {/* Leftmost Day Column */}
-                        <td className="border-r border-slate-200/70 bg-slate-50/40 px-3.5 py-3 align-middle">
-                          <div className="flex items-center gap-2">
+                        <td className="border-r border-slate-200/70 bg-slate-50/40 px-2 py-2 align-middle">
+                          <div className="flex items-center gap-1.5">
                             <span
-                              className="h-8 w-1.5 shrink-0 rounded-full"
+                              className="h-7 w-1 shrink-0 rounded-full"
                               style={{ backgroundColor: dayStyle.dot }}
                             />
-                            <div>
-                              <div className="text-sm font-bold text-slate-800">{day.name}</div>
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-bold text-slate-800">{day.name}</div>
                               <span
-                                className={`mt-0.5 inline-block rounded-full px-2 py-0.2 text-[10px] font-semibold ${dayStyle.badgeBg} ${dayStyle.badgeText}`}
+                                className={`mt-0.5 inline-block rounded-full px-1.5 py-0.2 text-[9px] font-semibold ${dayStyle.badgeBg} ${dayStyle.badgeText}`}
                               >
                                 {dayCount} คาบ
                               </span>
@@ -1244,6 +1269,7 @@ export function TimetableModule({
                                   copyMode={copyMode}
                                   onEdit={openEditDialog}
                                   onQuickDelete={handleQuickDelete}
+                                  onToggleLock={handleToggleLock}
                                 />
                               ))}
                             </DroppableGridCell>
@@ -1369,7 +1395,7 @@ export function TimetableModule({
                 <option value="">-- เลือกห้องเรียน --</option>
                 {classrooms.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name} (ห้อง {c.roomNumber})
+                    {c.name}
                   </option>
                 ))}
               </Select>

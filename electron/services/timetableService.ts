@@ -33,8 +33,39 @@ import {
   academicYears,
   semesters,
   timetableEntries,
+  teachingAssignments,
   settings,
 } from '../db/schema';
+
+function safeParseJsonArray<T>(raw: string | null | undefined, fallback: T[] = []): T[] {
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function hydrateTeacher<
+  T extends {
+    qualifiedSubjectIds: string;
+    unavailableDays: string;
+    unavailableSlots: string;
+  }
+>(row: T) {
+  return {
+    ...row,
+    qualifiedSubjectIds: safeParseJsonArray<number>(row.qualifiedSubjectIds, []),
+    unavailableDays: safeParseJsonArray<number>(row.unavailableDays, []),
+    unavailableSlots: safeParseJsonArray<{ dayOfWeek: number; timeSlotId: number }>(row.unavailableSlots, []),
+  };
+}
+
+const unavailableSlotSchema = z.object({
+  dayOfWeek: z.coerce.number().int().min(1).max(7),
+  timeSlotId: z.coerce.number().int().positive(),
+});
 
 // Zod Validation Schemas
 export const teacherSchema = z.object({
@@ -48,6 +79,9 @@ export const teacherSchema = z.object({
   maxPeriodsPerWeek: z.coerce.number().int().min(1).max(60).default(20),
   color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).default('#2563eb'),
   isActive: z.boolean().default(true),
+  qualifiedSubjectIds: z.array(z.coerce.number().int().positive()).optional().default([]),
+  unavailableDays: z.array(z.coerce.number().int().min(1).max(7)).optional().default([]),
+  unavailableSlots: z.array(unavailableSlotSchema).optional().default([]),
 });
 
 export const subjectSchema = z.object({
@@ -57,15 +91,17 @@ export const subjectSchema = z.object({
   department: z.string().trim().max(100).default('ทั่วไป'),
   credits: z.coerce.number().min(0).max(20).default(1.0),
   periodsPerWeek: z.coerce.number().int().min(1).max(30).default(2),
+  periodsPerSession: z.coerce.number().int().min(1).max(6).optional().default(1),
+  isHeavy: z.boolean().optional().default(false),
   color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).default('#4f46e5'),
 });
 
 export const classroomSchema = z.object({
   name: z.string().trim().min(1, 'กรุณาระบุชื่อห้องเรียน').max(50),
   gradeLevel: z.string().trim().min(1, 'กรุณาระบุระดับชั้น').max(60),
-  roomNumber: z.string().trim().min(1, 'กรุณาระบุเลขห้อง').max(30),
-  building: z.string().trim().max(60).default('อาคาร 1'),
-  capacity: z.coerce.number().int().min(1).max(200).default(40),
+  roomNumber: z.string().trim().max(30).optional().default(''),
+  building: z.string().trim().max(60).optional().default(''),
+  capacity: z.coerce.number().int().min(0).max(200).optional().default(40),
   homeroomTeacherId: z.number().int().positive().nullable().optional().default(null),
 });
 
@@ -75,6 +111,7 @@ export const timeSlotSchema = z.object({
   startTime: z.string().trim().regex(/^\d{2}:\d{2}$/, 'รูปแบบเวลาต้องเป็น HH:MM'),
   endTime: z.string().trim().regex(/^\d{2}:\d{2}$/, 'รูปแบบเวลาต้องเป็น HH:MM'),
   isBreak: z.boolean().default(false),
+  isActivity: z.boolean().optional().default(false),
   sortOrder: z.coerce.number().int().min(1).max(50).default(1),
 });
 
@@ -89,11 +126,23 @@ export const timetableEntrySchema = z.object({
   studentGroup: z.string().trim().max(80).default(''),
   roomOverride: z.string().trim().max(40).default(''),
   notes: z.string().trim().max(300).default(''),
+  isLocked: z.boolean().optional().default(false),
+});
+
+export const teachingAssignmentSchema = z.object({
+  academicYearId: z.coerce.number().int().positive(),
+  semesterId: z.coerce.number().int().positive(),
+  teacherId: z.coerce.number().int().positive(),
+  subjectId: z.coerce.number().int().positive(),
+  classroomId: z.coerce.number().int().positive(),
+  studentGroup: z.string().trim().max(80).optional().default(''),
+  periodsPerWeek: z.coerce.number().int().min(1).max(30),
+  periodsPerSession: z.coerce.number().int().min(1).max(6).optional().default(1),
 });
 
 // ==================== TEACHERS ====================
 export function getTeachers() {
-  return getDb().select().from(teachers).orderBy(asc(teachers.code)).all();
+  return getDb().select().from(teachers).orderBy(asc(teachers.code)).all().map(hydrateTeacher);
 }
 
 export function createTeacher(raw: unknown) {
@@ -101,18 +150,34 @@ export function createTeacher(raw: unknown) {
   const now = new Date().toISOString();
   const created = getDb()
     .insert(teachers)
-    .values({ ...data, createdAt: now })
+    .values({
+      ...data,
+      qualifiedSubjectIds: JSON.stringify(data.qualifiedSubjectIds),
+      unavailableDays: JSON.stringify(data.unavailableDays),
+      unavailableSlots: JSON.stringify(data.unavailableSlots),
+      createdAt: now,
+    })
     .returning()
     .get();
   persistDatabase();
-  return created;
+  return hydrateTeacher(created);
 }
 
 export function updateTeacher(id: number, raw: unknown) {
   const data = teacherSchema.partial().parse(raw);
-  const updated = getDb().update(teachers).set(data).where(eq(teachers.id, id)).returning().get();
+  const dbPatch: Record<string, unknown> = { ...data };
+  if (data.qualifiedSubjectIds !== undefined) {
+    dbPatch.qualifiedSubjectIds = JSON.stringify(data.qualifiedSubjectIds);
+  }
+  if (data.unavailableDays !== undefined) {
+    dbPatch.unavailableDays = JSON.stringify(data.unavailableDays);
+  }
+  if (data.unavailableSlots !== undefined) {
+    dbPatch.unavailableSlots = JSON.stringify(data.unavailableSlots);
+  }
+  const updated = getDb().update(teachers).set(dbPatch).where(eq(teachers.id, id)).returning().get();
   persistDatabase();
-  return updated;
+  return hydrateTeacher(updated);
 }
 
 export function deleteTeacher(id: number) {
@@ -648,6 +713,7 @@ export function getAppSettings() {
   return {
     schoolName: map.get('schoolName') || 'โรงเรียนสาธิตพัฒนาการ',
     schoolAddress: map.get('schoolAddress') || '',
+    schoolLogo: map.get('schoolLogo') || '',
     directorName: map.get('directorName') || '',
     academicHeadName: map.get('academicHeadName') || '',
     workingDays,
@@ -663,6 +729,7 @@ export function updateAppSettings(raw: Record<string, unknown>) {
   const allowedKeys = new Set([
     'schoolName',
     'schoolAddress',
+    'schoolLogo',
     'directorName',
     'academicHeadName',
     'workingDays',
@@ -685,4 +752,178 @@ export function updateAppSettings(raw: Record<string, unknown>) {
 
   persistDatabase();
   return getAppSettings();
+}
+
+// ==================== TIMETABLE LOCKING ====================
+export function toggleTimetableEntryLock(id: number, isLocked: boolean) {
+  const now = new Date().toISOString();
+  const updated = getDb()
+    .update(timetableEntries)
+    .set({ isLocked: Boolean(isLocked), updatedAt: now })
+    .where(eq(timetableEntries.id, id))
+    .returning()
+    .get();
+  if (!updated) throw new Error('ไม่พบรายการตารางสอน');
+  persistDatabase();
+  return updated;
+}
+
+// ==================== TEACHING ASSIGNMENTS ====================
+export function getTeachingAssignments(filters: {
+  academicYearId?: number;
+  semesterId?: number;
+} = {}) {
+  const db = getDb();
+  const conditions = [];
+  if (filters.academicYearId) conditions.push(eq(teachingAssignments.academicYearId, filters.academicYearId));
+  if (filters.semesterId) conditions.push(eq(teachingAssignments.semesterId, filters.semesterId));
+
+  const rows = db
+    .select({
+      assignment: teachingAssignments,
+      teacherPrefix: teachers.prefix,
+      teacherFirstName: teachers.firstName,
+      teacherLastName: teachers.lastName,
+      teacherColor: teachers.color,
+      subjectCode: subjects.code,
+      subjectName: subjects.name,
+      subjectShortName: subjects.shortName,
+      subjectColor: subjects.color,
+      subjectDepartment: subjects.department,
+      classroomName: classrooms.name,
+      gradeLevel: classrooms.gradeLevel,
+    })
+    .from(teachingAssignments)
+    .innerJoin(teachers, eq(teachingAssignments.teacherId, teachers.id))
+    .innerJoin(subjects, eq(teachingAssignments.subjectId, subjects.id))
+    .innerJoin(classrooms, eq(teachingAssignments.classroomId, classrooms.id))
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(asc(classrooms.name), asc(subjects.code))
+    .all();
+
+  return rows.map((r) => ({
+    ...r.assignment,
+    teacherName: `${r.teacherPrefix}${r.teacherFirstName} ${r.teacherLastName}`,
+    teacherColor: r.teacherColor,
+    subjectCode: r.subjectCode,
+    subjectName: r.subjectName,
+    subjectShortName: r.subjectShortName,
+    subjectColor: r.subjectColor,
+    subjectDepartment: r.subjectDepartment,
+    classroomName: r.classroomName,
+    gradeLevel: r.gradeLevel,
+  }));
+}
+
+export function createTeachingAssignment(raw: unknown) {
+  const data = teachingAssignmentSchema.parse(raw);
+  const now = new Date().toISOString();
+  const created = getDb()
+    .insert(teachingAssignments)
+    .values({ ...data, createdAt: now })
+    .returning()
+    .get();
+  persistDatabase();
+  return created;
+}
+
+export function updateTeachingAssignment(id: number, raw: unknown) {
+  const data = teachingAssignmentSchema.partial().parse(raw);
+  const updated = getDb()
+    .update(teachingAssignments)
+    .set(data)
+    .where(eq(teachingAssignments.id, id))
+    .returning()
+    .get();
+  if (!updated) throw new Error('ไม่พบรายการมอบหมายการสอน');
+  persistDatabase();
+  return updated;
+}
+
+export function deleteTeachingAssignment(id: number) {
+  getDb().delete(teachingAssignments).where(eq(teachingAssignments.id, id)).run();
+  persistDatabase();
+}
+
+export function importAssignmentsFromTimetable(academicYearId: number, semesterId: number) {
+  return runInSqliteTransaction(() => {
+    const db = getDb();
+    const existingEntries = db
+      .select()
+      .from(timetableEntries)
+      .where(
+        and(
+          eq(timetableEntries.academicYearId, academicYearId),
+          eq(timetableEntries.semesterId, semesterId)
+        )
+      )
+      .all();
+
+    if (existingEntries.length === 0) {
+      throw new Error('ไม่มีคาบสอนในตารางปัจจุบันสำหรับนำเข้าเป็นภาระงานสอน');
+    }
+
+    const grouped = new Map<
+      string,
+      {
+        teacherId: number;
+        subjectId: number;
+        classroomId: number;
+        studentGroup: string;
+        count: number;
+      }
+    >();
+
+    for (const e of existingEntries) {
+      const key = `${e.teacherId}:${e.subjectId}:${e.classroomId}:${e.studentGroup || ''}`;
+      const prev = grouped.get(key);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        grouped.set(key, {
+          teacherId: e.teacherId,
+          subjectId: e.subjectId,
+          classroomId: e.classroomId,
+          studentGroup: e.studentGroup || '',
+          count: 1,
+        });
+      }
+    }
+
+    const allSubjects = db.select().from(subjects).all();
+    const subjectMap = new Map(allSubjects.map((s) => [s.id, s]));
+
+    // Clear existing assignments for this term before importing
+    db.delete(teachingAssignments)
+      .where(
+        and(
+          eq(teachingAssignments.academicYearId, academicYearId),
+          eq(teachingAssignments.semesterId, semesterId)
+        )
+      )
+      .run();
+
+    const now = new Date().toISOString();
+    let imported = 0;
+    for (const g of grouped.values()) {
+      const sub = subjectMap.get(g.subjectId);
+      const perSession = Math.min(sub?.periodsPerSession || 1, g.count);
+      db.insert(teachingAssignments)
+        .values({
+          academicYearId,
+          semesterId,
+          teacherId: g.teacherId,
+          subjectId: g.subjectId,
+          classroomId: g.classroomId,
+          studentGroup: g.studentGroup,
+          periodsPerWeek: g.count,
+          periodsPerSession: Math.max(1, perSession),
+          createdAt: now,
+        })
+        .run();
+      imported += 1;
+    }
+
+    return { imported };
+  });
 }

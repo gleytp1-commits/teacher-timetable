@@ -21,9 +21,6 @@ interface ClassroomsModuleProps {
 const emptyForm = {
   name: '',
   gradeLevel: 'มัธยมศึกษาปีที่ 1',
-  roomNumber: '',
-  building: 'อาคาร 1',
-  capacity: 40,
   homeroomTeacherId: '' as string,
 };
 
@@ -44,9 +41,6 @@ export function ClassroomsModule({ classrooms, teachers, onRefresh, onNotify }: 
     setForm({
       name: c.name,
       gradeLevel: c.gradeLevel,
-      roomNumber: c.roomNumber,
-      building: c.building,
-      capacity: c.capacity,
       homeroomTeacherId: c.homeroomTeacherId ? String(c.homeroomTeacherId) : '',
     });
     setDialogOpen(true);
@@ -59,9 +53,6 @@ export function ClassroomsModule({ classrooms, teachers, onRefresh, onNotify }: 
       const payload = {
         name: form.name,
         gradeLevel: form.gradeLevel,
-        roomNumber: form.roomNumber,
-        building: form.building,
-        capacity: Number(form.capacity),
         homeroomTeacherId: form.homeroomTeacherId ? Number(form.homeroomTeacherId) : null,
       };
       const api = getElectronAPI();
@@ -115,8 +106,6 @@ export function ClassroomsModule({ classrooms, teachers, onRefresh, onNotify }: 
                 <tr className="border-b bg-slate-50 text-left text-xs font-semibold text-slate-600">
                   <th className="px-3 py-2.5">ชื่อห้องเรียน</th>
                   <th className="px-3 py-2.5">ระดับชั้น</th>
-                  <th className="px-3 py-2.5">เลขห้อง / อาคาร</th>
-                  <th className="px-3 py-2.5 text-center">ความจุ (คน)</th>
                   <th className="px-3 py-2.5">ครูประจำชั้น</th>
                   <th className="px-3 py-2.5 text-right">จัดการ</th>
                 </tr>
@@ -126,10 +115,6 @@ export function ClassroomsModule({ classrooms, teachers, onRefresh, onNotify }: 
                   <tr key={c.id} className="hover:bg-slate-50/70">
                     <td className="px-3 py-2.5 font-semibold text-blue-700">{c.name}</td>
                     <td className="px-3 py-2.5">{c.gradeLevel}</td>
-                    <td className="px-3 py-2.5 text-slate-600">
-                      ห้อง {c.roomNumber} ({c.building})
-                    </td>
-                    <td className="px-3 py-2.5 text-center">{c.capacity}</td>
                     <td className="px-3 py-2.5">{getTeacherName(c.homeroomTeacherId)}</td>
                     <td className="px-3 py-2.5 text-right">
                       <div className="inline-flex gap-1">
@@ -176,37 +161,6 @@ export function ClassroomsModule({ classrooms, teachers, onRefresh, onNotify }: 
                 placeholder="เช่น มัธยมศึกษาปีที่ 1"
                 value={form.gradeLevel}
                 onChange={(e) => setForm({ ...form, gradeLevel: e.target.value })}
-                required
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <Label className="mb-1 block">เลขห้อง</Label>
-              <Input
-                placeholder="101"
-                value={form.roomNumber}
-                onChange={(e) => setForm({ ...form, roomNumber: e.target.value })}
-                required
-              />
-            </div>
-            <div>
-              <Label className="mb-1 block">อาคาร</Label>
-              <Input
-                value={form.building}
-                onChange={(e) => setForm({ ...form, building: e.target.value })}
-                required
-              />
-            </div>
-            <div>
-              <Label className="mb-1 block">ความจุ (คน)</Label>
-              <Input
-                type="number"
-                min={1}
-                max={200}
-                value={form.capacity}
-                onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })}
                 required
               />
             </div>

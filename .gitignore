@@ -11,3 +11,8 @@ release/
 npm-debug.log*
 *.log
 *.tsbuildinfo
+.venv-solver/
+build/solver/
+solver/build/
+solver/dist/
+solver/*.spec

@@ -25,6 +25,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Setup Python for OR-Tools CP-SAT Solver
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build Offline CP-SAT Scheduling Engine (timetable-solver.exe)
+        run: |
+          python -m pip install ortools pyinstaller
+          pyinstaller --noconfirm --onefile --console --name timetable-solver --distpath build/solver --workpath solver/build --specpath solver --collect-binaries ortools --collect-submodules ortools.sat.python --exclude-module tkinter --exclude-module matplotlib --exclude-module scipy solver/scheduler.py
+
       - name: Typecheck and run automated verification tests
         run: npm run typecheck && npm test
 

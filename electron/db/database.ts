@@ -140,6 +140,9 @@ function createTablesIfNotExist(): void {
       max_periods_per_week INTEGER NOT NULL DEFAULT 20,
       color TEXT NOT NULL DEFAULT '#2563eb',
       is_active INTEGER NOT NULL DEFAULT 1,
+      qualified_subject_ids TEXT NOT NULL DEFAULT '[]',
+      unavailable_days TEXT NOT NULL DEFAULT '[]',
+      unavailable_slots TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL
     );
 
@@ -151,6 +154,8 @@ function createTablesIfNotExist(): void {
       department TEXT NOT NULL DEFAULT 'ทั่วไป',
       credits REAL NOT NULL DEFAULT 1.0,
       periods_per_week INTEGER NOT NULL DEFAULT 2,
+      periods_per_session INTEGER NOT NULL DEFAULT 1,
+      is_heavy INTEGER NOT NULL DEFAULT 0,
       color TEXT NOT NULL DEFAULT '#4f46e5',
       created_at TEXT NOT NULL
     );
@@ -173,6 +178,7 @@ function createTablesIfNotExist(): void {
       start_time TEXT NOT NULL,
       end_time TEXT NOT NULL,
       is_break INTEGER NOT NULL DEFAULT 0,
+      is_activity INTEGER NOT NULL DEFAULT 0,
       sort_order INTEGER NOT NULL DEFAULT 1
     );
 
@@ -205,9 +211,25 @@ function createTablesIfNotExist(): void {
       student_group TEXT NOT NULL DEFAULT '',
       room_override TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
+      is_locked INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS teaching_assignments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      academic_year_id INTEGER NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
+      semester_id INTEGER NOT NULL REFERENCES semesters(id) ON DELETE CASCADE,
+      teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+      subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+      classroom_id INTEGER NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+      student_group TEXT NOT NULL DEFAULT '',
+      periods_per_week INTEGER NOT NULL DEFAULT 2,
+      periods_per_session INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_assignments_year_sem ON teaching_assignments(academic_year_id, semester_id);
 
     CREATE INDEX IF NOT EXISTS idx_timetable_year_sem ON timetable_entries(academic_year_id, semester_id);
     CREATE INDEX IF NOT EXISTS idx_timetable_teacher_slot ON timetable_entries(academic_year_id, semester_id, teacher_id, day_of_week, time_slot_id);
@@ -223,11 +245,22 @@ function createTablesIfNotExist(): void {
 
 function ensureColumnMigrations(): void {
   const db = getRawSqlite();
-  const colsRes = db.exec('PRAGMA table_info(timetable_entries)');
-  const colNames = new Set((colsRes[0]?.values || []).map((row) => String(row[1])));
-  if (!colNames.has('student_group')) {
-    db.run("ALTER TABLE timetable_entries ADD COLUMN student_group TEXT NOT NULL DEFAULT ''");
-  }
+  const addColIfMissing = (table: string, col: string, def: string) => {
+    const res = db.exec(`PRAGMA table_info(${table})`);
+    const names = new Set((res[0]?.values || []).map((row) => String(row[1])));
+    if (!names.has(col)) {
+      db.run(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+    }
+  };
+
+  addColIfMissing('timetable_entries', 'student_group', "TEXT NOT NULL DEFAULT ''");
+  addColIfMissing('timetable_entries', 'is_locked', 'INTEGER NOT NULL DEFAULT 0');
+  addColIfMissing('teachers', 'qualified_subject_ids', "TEXT NOT NULL DEFAULT '[]'");
+  addColIfMissing('teachers', 'unavailable_days', "TEXT NOT NULL DEFAULT '[]'");
+  addColIfMissing('teachers', 'unavailable_slots', "TEXT NOT NULL DEFAULT '[]'");
+  addColIfMissing('subjects', 'periods_per_session', 'INTEGER NOT NULL DEFAULT 1');
+  addColIfMissing('subjects', 'is_heavy', 'INTEGER NOT NULL DEFAULT 0');
+  addColIfMissing('time_slots', 'is_activity', 'INTEGER NOT NULL DEFAULT 0');
 }
 
 function getLastInsertId(db: SqlJsDatabase): number {
@@ -311,20 +344,33 @@ function seedInitialDataIfEmpty(): void {
 
   // 5. Subjects
   const subjectRows = [
-    { code: 'ท21101', name: 'ภาษาไทย', short: 'ภาษาไทย', dept: 'ภาษาไทย', credits: 1.5, periods: 3, color: '#2563eb' },
-    { code: 'ค21101', name: 'คณิตศาสตร์', short: 'คณิตศาสตร์', dept: 'คณิตศาสตร์', credits: 1.5, periods: 3, color: '#059669' },
-    { code: 'ว21101', name: 'วิทยาศาสตร์', short: 'วิทยาศาสตร์', dept: 'วิทยาศาสตร์และเทคโนโลยี', credits: 1.5, periods: 3, color: '#7c3aed' },
-    { code: 'อ21101', name: 'ภาษาอังกฤษ', short: 'อังกฤษ', dept: 'ภาษาต่างประเทศ', credits: 1.5, periods: 3, color: '#ea580c' },
-    { code: 'ว21102', name: 'คอมพิวเตอร์', short: 'คอมพิวเตอร์', dept: 'วิทยาศาสตร์และเทคโนโลยี', credits: 1.0, periods: 2, color: '#0891b2' },
-    { code: 'ส21101', name: 'สังคมศึกษา', short: 'สังคม', dept: 'สังคมศึกษา', credits: 1.5, periods: 3, color: '#db2777' },
+    { code: 'ท21101', name: 'ภาษาไทย', short: 'ภาษาไทย', dept: 'ภาษาไทย', credits: 1.5, periods: 3, perSession: 1, heavy: 0, color: '#2563eb' },
+    { code: 'ค21101', name: 'คณิตศาสตร์', short: 'คณิตศาสตร์', dept: 'คณิตศาสตร์', credits: 1.5, periods: 3, perSession: 1, heavy: 1, color: '#059669' },
+    { code: 'ว21101', name: 'วิทยาศาสตร์', short: 'วิทยาศาสตร์', dept: 'วิทยาศาสตร์และเทคโนโลยี', credits: 1.5, periods: 3, perSession: 1, heavy: 1, color: '#7c3aed' },
+    { code: 'อ21101', name: 'ภาษาอังกฤษ', short: 'อังกฤษ', dept: 'ภาษาต่างประเทศ', credits: 1.5, periods: 3, perSession: 1, heavy: 1, color: '#ea580c' },
+    { code: 'ว21102', name: 'คอมพิวเตอร์', short: 'คอมพิวเตอร์', dept: 'วิทยาศาสตร์และเทคโนโลยี', credits: 1.0, periods: 2, perSession: 1, heavy: 0, color: '#0891b2' },
+    { code: 'ส21101', name: 'สังคมศึกษา', short: 'สังคม', dept: 'สังคมศึกษา', credits: 1.5, periods: 3, perSession: 1, heavy: 0, color: '#db2777' },
   ];
   const subjectIds: number[] = [];
   for (const s of subjectRows) {
     db.run(
-      'INSERT INTO subjects (code, name, short_name, department, credits, periods_per_week, color, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [s.code, s.name, s.short, s.dept, s.credits, s.periods, s.color, now]
+      'INSERT INTO subjects (code, name, short_name, department, credits, periods_per_week, periods_per_session, is_heavy, color, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [s.code, s.name, s.short, s.dept, s.credits, s.periods, s.perSession, s.heavy, s.color, now]
     );
     subjectIds.push(getLastInsertId(db));
+  }
+
+  // Link teachers' qualified subjects
+  const teacherQualifications: Record<number, number[]> = {
+    0: [subjectIds[0]],
+    1: [subjectIds[1]],
+    2: [subjectIds[2], subjectIds[4]],
+    3: [subjectIds[3]],
+    4: [subjectIds[5]],
+  };
+  for (const [idxStr, subIds] of Object.entries(teacherQualifications)) {
+    const tId = teacherIds[Number(idxStr)];
+    db.run('UPDATE teachers SET qualified_subject_ids = ? WHERE id = ?', [JSON.stringify(subIds), tId]);
   }
 
   // 6. Classrooms
@@ -371,10 +417,30 @@ function seedInitialDataIfEmpty(): void {
   for (const e of sampleEntries) {
     db.run(
       `INSERT INTO timetable_entries
-        (academic_year_id, semester_id, day_of_week, time_slot_id, teacher_id, subject_id, classroom_id, room_override, notes, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, '', '', ?, ?)`,
+        (academic_year_id, semester_id, day_of_week, time_slot_id, teacher_id, subject_id, classroom_id, room_override, notes, is_locked, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, '', '', 0, ?, ?)`,
       [yearId, sem1Id, e.day, slotIds[e.period], e.teacher, e.subject, e.classroom, now, now]
     );
+  }
+
+  // 8. Sample Teaching Assignments for Auto Timetable Generator (all 3 classrooms)
+  const assignmentSpec = [
+    { teacher: teacherIds[0], subject: subjectIds[0], periods: 3, perSession: 1 },
+    { teacher: teacherIds[1], subject: subjectIds[1], periods: 3, perSession: 1 },
+    { teacher: teacherIds[2], subject: subjectIds[2], periods: 3, perSession: 1 },
+    { teacher: teacherIds[3], subject: subjectIds[3], periods: 3, perSession: 1 },
+    { teacher: teacherIds[2], subject: subjectIds[4], periods: 2, perSession: 1 },
+    { teacher: teacherIds[4], subject: subjectIds[5], periods: 3, perSession: 1 },
+  ];
+  for (const cId of classIds) {
+    for (const a of assignmentSpec) {
+      db.run(
+        `INSERT INTO teaching_assignments
+          (academic_year_id, semester_id, teacher_id, subject_id, classroom_id, student_group, periods_per_week, periods_per_session, created_at)
+         VALUES (?, ?, ?, ?, ?, '', ?, ?, ?)`,
+        [yearId, sem1Id, a.teacher, a.subject, cId, a.periods, a.perSession, now]
+      );
+    }
   }
 }
 
@@ -475,5 +541,6 @@ export async function restoreDatabaseFromBackup(sourcePath: string): Promise<voi
   // Reopen connection and ensure schema is up-to-date
   await openConnection();
   createTablesIfNotExist();
+  ensureColumnMigrations();
   persistDatabase();
 }

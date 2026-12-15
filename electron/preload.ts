@@ -52,12 +52,52 @@ const electronAPI = {
   checkTimetableConflicts: (candidate: unknown, excludeId?: number) =>
     ipcRenderer.invoke('timetable:checkConflicts', candidate, excludeId),
   scanAllConflicts: (filters?: unknown) => ipcRenderer.invoke('timetable:scanAllConflicts', filters),
+  toggleTimetableEntryLock: (id: number, isLocked: boolean) =>
+    ipcRenderer.invoke('timetable:toggleLock', id, isLocked),
+
+  // Teaching Assignments
+  getTeachingAssignments: (filters?: unknown) => ipcRenderer.invoke('assignments:list', filters),
+  createTeachingAssignment: (data: unknown) => ipcRenderer.invoke('assignments:create', data),
+  updateTeachingAssignment: (id: number, data: unknown) => ipcRenderer.invoke('assignments:update', id, data),
+  deleteTeachingAssignment: (id: number) => ipcRenderer.invoke('assignments:delete', id),
+  importAssignmentsFromTimetable: (academicYearId: number, semesterId: number) =>
+    ipcRenderer.invoke('assignments:importFromTimetable', academicYearId, semesterId),
+
+  // Automatic Timetable Generator
+  generateTimetable: (payload: unknown) => ipcRenderer.invoke('scheduler:generate', payload),
+  stopTimetableGeneration: () => ipcRenderer.invoke('scheduler:stop'),
+  applyGeneratedTimetable: (payload: unknown) => ipcRenderer.invoke('scheduler:apply', payload),
+  onSchedulerProgress: (callback: (progress: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: unknown) => callback(progress);
+    ipcRenderer.on('scheduler:progress', listener);
+    return () => {
+      ipcRenderer.removeListener('scheduler:progress', listener);
+    };
+  },
 
   // Reports & Exports
   getWorkloadReport: (filters: unknown) => ipcRenderer.invoke('reports:workload', filters),
   exportExcel: (options: unknown) => ipcRenderer.invoke('export:excel', options),
   exportPdf: (options?: unknown) => ipcRenderer.invoke('export:pdf', options),
   printCurrentView: () => ipcRenderer.invoke('export:print'),
+
+  // Bulk Export PDF & PNG
+  bulkExportPdf: (options: unknown) => ipcRenderer.invoke('bulkExport:exportPdf', options),
+  bulkChooseDirectory: () => ipcRenderer.invoke('bulkExport:chooseDirectory'),
+  bulkChooseZipPath: () => ipcRenderer.invoke('bulkExport:chooseZipPath'),
+  bulkSavePngFile: (payload: unknown) => ipcRenderer.invoke('bulkExport:savePngFile', payload),
+  bulkStartZip: (targetZipPath: string) => ipcRenderer.invoke('bulkExport:startZip', targetZipPath),
+  bulkAddPngToZip: (payload: unknown) => ipcRenderer.invoke('bulkExport:addPngToZip', payload),
+  bulkFinishZip: () => ipcRenderer.invoke('bulkExport:finishZip'),
+  bulkCancelZip: () => ipcRenderer.invoke('bulkExport:cancelZip'),
+  bulkOpenLocation: (targetPath: string) => ipcRenderer.invoke('bulkExport:openLocation', targetPath),
+  onBulkExportProgress: (callback: (progress: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, progress: unknown) => callback(progress);
+    ipcRenderer.on('bulkExport:progress', listener);
+    return () => {
+      ipcRenderer.removeListener('bulkExport:progress', listener);
+    };
+  },
 
   // Settings
   getSettings: () => ipcRenderer.invoke('settings:get'),

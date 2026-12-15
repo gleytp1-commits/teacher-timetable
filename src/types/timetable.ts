@@ -1,3 +1,8 @@
+export interface TeacherUnavailableSlot {
+  dayOfWeek: number;
+  timeSlotId: number;
+}
+
 export interface Teacher {
   id: number;
   code: string;
@@ -10,6 +15,9 @@ export interface Teacher {
   maxPeriodsPerWeek: number;
   color: string;
   isActive: boolean;
+  qualifiedSubjectIds?: number[];
+  unavailableDays?: number[];
+  unavailableSlots?: TeacherUnavailableSlot[];
   createdAt: string;
 }
 
@@ -21,6 +29,8 @@ export interface Subject {
   department: string;
   credits: number;
   periodsPerWeek: number;
+  periodsPerSession?: number;
+  isHeavy?: boolean;
   color: string;
   createdAt: string;
 }
@@ -43,6 +53,7 @@ export interface TimeSlot {
   startTime: string;
   endTime: string;
   isBreak: boolean;
+  isActivity?: boolean;
   sortOrder: number;
 }
 
@@ -75,6 +86,7 @@ export interface TimetableEntry {
   studentGroup: string;
   roomOverride: string;
   notes: string;
+  isLocked?: boolean;
   createdAt: string;
   updatedAt: string;
   // Joined display fields
@@ -88,9 +100,127 @@ export interface TimetableEntry {
   roomNumber?: string;
 }
 
+export interface TeachingAssignment {
+  id: number;
+  academicYearId: number;
+  semesterId: number;
+  teacherId: number;
+  subjectId: number;
+  classroomId: number;
+  studentGroup: string;
+  periodsPerWeek: number;
+  periodsPerSession: number;
+  createdAt: string;
+  teacherName?: string;
+  teacherColor?: string;
+  subjectCode?: string;
+  subjectName?: string;
+  subjectShortName?: string;
+  subjectColor?: string;
+  subjectDepartment?: string;
+  classroomName?: string;
+  gradeLevel?: string;
+}
+
+export interface SoftWeights {
+  spreadAcrossWeek: number;
+  avoidConsecutiveSameSubject: number;
+  balanceHeavyLight: number;
+  minimizeTeacherGaps: number;
+  balanceTeacherWorkload: number;
+  avoidLongConsecutiveTeaching: number;
+  avoidRepeatSubjectSameDay: number;
+  contiguousTeacherFreeTime: number;
+}
+
+export interface SolverProgressEvent {
+  percent: number;
+  stage: string;
+  message: string;
+}
+
+export interface GeneratedEntryPreview {
+  dayOfWeek: number;
+  timeSlotId: number;
+  teacherId: number;
+  subjectId: number;
+  classroomId: number;
+  studentGroup: string;
+  roomOverride: string;
+  notes: string;
+  isLocked: boolean;
+  teacherName: string;
+  teacherColor: string;
+  subjectCode: string;
+  subjectName: string;
+  subjectShortName: string;
+  subjectColor: string;
+  classroomName: string;
+}
+
+export interface GeneratedSolution {
+  index: number;
+  label: string;
+  fitnessScore: number;
+  solverStatus: string;
+  objectiveValue: number;
+  verifiedHardConstraints: boolean;
+  softMetrics: {
+    sameDayRepeatPenalty: number;
+    consecutiveSubjectPenalty: number;
+    heavyLightPenalty: number;
+    teacherGapPenalty: number;
+    workloadBalancePenalty: number;
+    longConsecutivePenalty: number;
+    fragmentedFreePenalty: number;
+  };
+  entries: GeneratedEntryPreview[];
+}
+
+export interface ImpossibleScheduleDiagnostics {
+  reasons: string[];
+  constrainedTeachers: {
+    teacherId: number;
+    teacherName: string;
+    requiredPeriods: number;
+    availablePeriods: number;
+    maxPeriodsPerWeek: number;
+    reason: string;
+  }[];
+  unschedulableSubjects: {
+    subjectId: number;
+    subjectName: string;
+    classroomName: string;
+    teacherName: string;
+    requiredPeriods: number;
+    missingPeriods: number;
+    reason: string;
+  }[];
+  missingPeriodsTotal: number;
+  suggestions: string[];
+}
+
+export interface GenerateTimetableResult {
+  status: 'ok' | 'infeasible' | 'stopped' | 'error';
+  message: string;
+  elapsedMs: number;
+  engineType: 'executable' | 'python';
+  stats: {
+    totalClassrooms: number;
+    totalTeachers: number;
+    totalAssignments: number;
+    totalRequiredPeriods: number;
+    lockedPeriods: number;
+    teachingSlotsPerWeek: number;
+  };
+  solutions: GeneratedSolution[];
+  diagnostics: ImpossibleScheduleDiagnostics | null;
+}
+
 export interface AppSettings {
   schoolName: string;
   schoolAddress: string;
+  schoolLogo?: string;
   directorName: string;
   academicHeadName: string;
   workingDays: number[]; // e.g., [1,2,3,4,5]
@@ -213,6 +343,23 @@ export interface IpcResult<T = unknown> {
   conflicts?: ConflictDetail[];
 }
 
+export interface BulkExportProgress {
+  current: number;
+  total: number;
+  percent: number;
+  message: string;
+}
+
+export interface BulkPdfOptions {
+  academicYearId?: number;
+  semesterId?: number;
+  teacherIds: number[];
+  paperSize: 'A4' | 'A3';
+  orientation: 'landscape' | 'portrait';
+  fontFamily: 'Sarabun' | 'Kanit';
+  sortBy: 'name' | 'code' | 'department';
+}
+
 export interface ElectronAPI {
   // App info
   getAppInfo: () => Promise<IpcResult<{ version: string; dbPath: string; userDataPath: string; platform: string }>>;
@@ -232,7 +379,10 @@ export interface ElectronAPI {
 
   // Classrooms
   getClassrooms: () => Promise<IpcResult<Classroom[]>>;
-  createClassroom: (data: Omit<Classroom, 'id' | 'createdAt'>) => Promise<IpcResult<Classroom>>;
+  createClassroom: (
+    data: Omit<Classroom, 'id' | 'createdAt' | 'roomNumber' | 'building' | 'capacity'> &
+      Partial<Pick<Classroom, 'roomNumber' | 'building' | 'capacity'>>
+  ) => Promise<IpcResult<Classroom>>;
   updateClassroom: (id: number, data: Partial<Omit<Classroom, 'id' | 'createdAt'>>) => Promise<IpcResult<Classroom>>;
   deleteClassroom: (id: number) => Promise<IpcResult<void>>;
 
@@ -295,6 +445,68 @@ export interface ElectronAPI {
     academicYearId?: number;
     semesterId?: number;
   }) => Promise<IpcResult<SchoolConflictReport>>;
+  toggleTimetableEntryLock: (id: number, isLocked: boolean) => Promise<IpcResult<TimetableEntry>>;
+
+  // Teaching Assignments
+  getTeachingAssignments: (filters?: {
+    academicYearId?: number;
+    semesterId?: number;
+  }) => Promise<IpcResult<TeachingAssignment[]>>;
+  createTeachingAssignment: (data: {
+    academicYearId: number;
+    semesterId: number;
+    teacherId: number;
+    subjectId: number;
+    classroomId: number;
+    studentGroup?: string;
+    periodsPerWeek: number;
+    periodsPerSession?: number;
+  }) => Promise<IpcResult<TeachingAssignment>>;
+  updateTeachingAssignment: (
+    id: number,
+    data: Partial<{
+      teacherId: number;
+      subjectId: number;
+      classroomId: number;
+      studentGroup: string;
+      periodsPerWeek: number;
+      periodsPerSession: number;
+    }>
+  ) => Promise<IpcResult<TeachingAssignment>>;
+  deleteTeachingAssignment: (id: number) => Promise<IpcResult<void>>;
+  importAssignmentsFromTimetable: (
+    academicYearId: number,
+    semesterId: number
+  ) => Promise<IpcResult<{ imported: number }>>;
+
+  // Automatic Timetable Generator
+  generateTimetable: (payload: {
+    academicYearId: number;
+    semesterId: number;
+    mode?: 'generate' | 'optimize' | 'regenerate';
+    numSolutions?: number;
+    timeLimitSeconds?: number;
+    respectLockedEntries?: boolean;
+    weights?: Partial<SoftWeights>;
+  }) => Promise<IpcResult<GenerateTimetableResult>>;
+  stopTimetableGeneration: () => Promise<IpcResult<{ stopped: boolean }>>;
+  applyGeneratedTimetable: (payload: {
+    academicYearId: number;
+    semesterId: number;
+    entries: {
+      dayOfWeek: number;
+      timeSlotId: number;
+      teacherId: number;
+      subjectId: number;
+      classroomId: number;
+      studentGroup?: string;
+      roomOverride?: string;
+      notes?: string;
+      isLocked?: boolean;
+    }[];
+    keepLockedEntries?: boolean;
+  }) => Promise<IpcResult<{ savedCount: number; insertedCount: number; preservedLockedCount: number }>>;
+  onSchedulerProgress: (callback: (progress: SolverProgressEvent) => void) => () => void;
 
   // Reports & Exports
   getWorkloadReport: (filters: { academicYearId?: number; semesterId?: number }) => Promise<IpcResult<WorkloadItem[]>>;
@@ -307,6 +519,24 @@ export interface ElectronAPI {
   }) => Promise<IpcResult<{ filePath: string }>>;
   exportPdf: (options?: { landscape?: boolean; title?: string }) => Promise<IpcResult<{ filePath: string }>>;
   printCurrentView: () => Promise<IpcResult<void>>;
+
+  // Bulk Export PDF & PNG
+  bulkExportPdf: (
+    options: BulkPdfOptions
+  ) => Promise<IpcResult<{ filePath: string; pageCount: number; teacherCount: number }>>;
+  bulkChooseDirectory: () => Promise<IpcResult<{ dirPath: string }>>;
+  bulkChooseZipPath: () => Promise<IpcResult<{ filePath: string }>>;
+  bulkSavePngFile: (payload: {
+    dirPath: string;
+    fileName: string;
+    base64Data: string;
+  }) => Promise<IpcResult<{ filePath: string }>>;
+  bulkStartZip: (targetZipPath: string) => Promise<IpcResult<{ started: boolean }>>;
+  bulkAddPngToZip: (payload: { fileName: string; base64Data: string }) => Promise<IpcResult<{ count: number }>>;
+  bulkFinishZip: () => Promise<IpcResult<{ filePath: string; fileCount: number; sizeBytes: number }>>;
+  bulkCancelZip: () => Promise<IpcResult<void>>;
+  bulkOpenLocation: (targetPath: string) => Promise<IpcResult<void>>;
+  onBulkExportProgress: (callback: (progress: BulkExportProgress) => void) => () => void;
 
   // Settings
   getSettings: () => Promise<IpcResult<AppSettings>>;

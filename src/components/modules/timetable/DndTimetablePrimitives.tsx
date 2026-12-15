@@ -14,6 +14,8 @@ import {
   Ban,
   CheckCircle2,
   Copy,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 import type { TimetableEntry } from '@/types/timetable';
 
@@ -31,6 +33,7 @@ interface DraggableEntryCardProps {
   copyMode: boolean;
   onEdit: (entry: TimetableEntry) => void;
   onQuickDelete: (entry: TimetableEntry) => void;
+  onToggleLock?: (entry: TimetableEntry) => void;
 }
 
 export function DraggableEntryCard({
@@ -42,6 +45,7 @@ export function DraggableEntryCard({
   copyMode,
   onEdit,
   onQuickDelete,
+  onToggleLock,
 }: DraggableEntryCardProps) {
   const dragData: EntryDragData = { source: 'entry', entry };
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -71,7 +75,7 @@ export function DraggableEntryCard({
           ? 'โหมดคัดลอก: ลากไปวางอีกช่องเพื่อทำสำเนา'
           : 'คลิกเพื่อแก้ไข • ลากเพื่อย้าย/สลับคาบ • ลากลงถังขยะเพื่อลบ'
       }
-      className={`group/card relative flex h-full min-h-[86px] cursor-grab gap-2 overflow-hidden rounded-xl border p-2.5 text-left transition-all duration-150 select-none active:cursor-grabbing ${
+      className={`group/card relative flex h-full min-h-[70px] cursor-grab gap-1.5 overflow-hidden rounded-lg border p-1.5 text-left transition-all duration-150 select-none active:cursor-grabbing ${
         isDragging
           ? 'opacity-35 shadow-none'
           : isConflictEntry
@@ -86,9 +90,9 @@ export function DraggableEntryCard({
 
       <div className="flex min-w-0 flex-1 flex-col justify-between">
         <div>
-          <div className="flex items-start justify-between gap-1">
-            <span className="line-clamp-1 text-[13px] font-bold leading-snug text-slate-900">
-              {entry.subjectName}
+          <div className="flex items-start justify-between gap-0.5">
+            <span className="line-clamp-1 text-[11px] font-bold leading-snug text-slate-900">
+              {entry.subjectShortName || entry.subjectName}
             </span>
             <div className="no-print flex shrink-0 items-center gap-0.5">
               {isConflictEntry ? (
@@ -96,6 +100,24 @@ export function DraggableEntryCard({
               ) : (
                 <>
                   {copyMode && <Copy className="h-3 w-3 text-blue-500" />}
+                  {onToggleLock && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleLock(entry);
+                      }}
+                      className={`rounded p-0.5 transition ${
+                        entry.isLocked
+                          ? 'bg-amber-100 text-amber-700 opacity-100 hover:bg-amber-200'
+                          : 'text-slate-400 opacity-0 hover:bg-amber-100 hover:text-amber-700 group-hover/card:opacity-100'
+                      }`}
+                      title={entry.isLocked ? 'คาบนี้ถูกล็อกไว้ (คลิกเพื่อปลดล็อก)' : 'ล็อกคาบนี้ไม่ให้ถูกเปลี่ยนเมื่อจัดตารางอัตโนมัติ'}
+                    >
+                      {entry.isLocked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onPointerDown={(e) => e.stopPropagation()}
@@ -125,7 +147,7 @@ export function DraggableEntryCard({
         </div>
 
         {/* Bottom metadata */}
-        <div className="mt-2 flex items-center justify-between gap-1 text-[11px]">
+        <div className="mt-1 flex items-center justify-between gap-1 text-[10px]">
           {viewMode === 'classroom' && (
             <>
               <span className="flex min-w-0 items-center gap-1 font-medium text-slate-700">
@@ -222,19 +244,19 @@ export function DroppableGridCell({
     <td
       ref={setNodeRef}
       title={isDraggingAny && dropAvailability === 'blocked' ? blockedReason : undefined}
-      className={`relative h-[106px] border-r border-slate-100 p-2 align-top transition-all last:border-r-0 ${cellClass}`}
+      className={`relative h-[82px] border-r border-slate-100 p-1 align-top transition-all last:border-r-0 ${cellClass}`}
     >
-      <div className="flex h-full flex-col gap-1.5">
+      <div className="flex h-full flex-col gap-1">
         {children}
 
         {!hasEntries && !isDraggingAny && (
           <button
             type="button"
             onClick={onAddClick}
-            className="no-print group/add flex h-full min-h-[86px] w-full flex-col items-center justify-center rounded-xl border border-dashed border-transparent text-slate-300 transition-all hover:border-blue-300 hover:bg-blue-50/40 hover:text-blue-600"
+            className="no-print group/add flex h-full min-h-[70px] w-full flex-col items-center justify-center rounded-lg border border-dashed border-transparent text-slate-300 transition-all hover:border-blue-300 hover:bg-blue-50/40 hover:text-blue-600"
           >
-            <Plus className="h-4 w-4 opacity-0 transition group-hover/add:scale-110 group-hover/add:opacity-100" />
-            <span className="mt-0.5 text-[11px] font-semibold opacity-0 transition group-hover/add:opacity-100">
+            <Plus className="h-3.5 w-3.5 opacity-0 transition group-hover/add:scale-110 group-hover/add:opacity-100" />
+            <span className="mt-0.5 text-[10px] font-semibold opacity-0 transition group-hover/add:opacity-100">
               เพิ่มคาบ
             </span>
           </button>

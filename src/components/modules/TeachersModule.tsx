@@ -9,10 +9,13 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
 import { getElectronAPI, unwrap } from '@/lib/api';
-import type { Teacher } from '@/types/timetable';
+import { THAI_DAYS, type Subject, type Teacher, type TeacherUnavailableSlot, type TimeSlot } from '@/types/timetable';
 
 interface TeachersModuleProps {
   teachers: Teacher[];
+  subjects: Subject[];
+  timeSlots: TimeSlot[];
+  workingDays: number[];
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, type?: 'success' | 'error') => void;
 }
@@ -28,9 +31,19 @@ const emptyForm = {
   maxPeriodsPerWeek: 20,
   color: '#2563eb',
   isActive: true,
+  qualifiedSubjectIds: [] as number[],
+  unavailableDays: [] as number[],
+  unavailableSlots: [] as TeacherUnavailableSlot[],
 };
 
-export function TeachersModule({ teachers, onRefresh, onNotify }: TeachersModuleProps) {
+export function TeachersModule({
+  teachers,
+  subjects,
+  timeSlots,
+  workingDays,
+  onRefresh,
+  onNotify,
+}: TeachersModuleProps) {
   const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Teacher | null>(null);
@@ -66,8 +79,43 @@ export function TeachersModule({ teachers, onRefresh, onNotify }: TeachersModule
       maxPeriodsPerWeek: t.maxPeriodsPerWeek,
       color: t.color,
       isActive: t.isActive,
+      qualifiedSubjectIds: t.qualifiedSubjectIds || [],
+      unavailableDays: t.unavailableDays || [],
+      unavailableSlots: t.unavailableSlots || [],
     });
     setDialogOpen(true);
+  }
+
+  function toggleQualifiedSubject(subId: number) {
+    setForm((prev) => ({
+      ...prev,
+      qualifiedSubjectIds: prev.qualifiedSubjectIds.includes(subId)
+        ? prev.qualifiedSubjectIds.filter((id) => id !== subId)
+        : [...prev.qualifiedSubjectIds, subId],
+    }));
+  }
+
+  function toggleUnavailableDay(dayId: number) {
+    setForm((prev) => ({
+      ...prev,
+      unavailableDays: prev.unavailableDays.includes(dayId)
+        ? prev.unavailableDays.filter((d) => d !== dayId)
+        : [...prev.unavailableDays, dayId],
+    }));
+  }
+
+  function toggleUnavailableSlot(dayOfWeek: number, timeSlotId: number) {
+    setForm((prev) => {
+      const exists = prev.unavailableSlots.some(
+        (s) => s.dayOfWeek === dayOfWeek && s.timeSlotId === timeSlotId
+      );
+      return {
+        ...prev,
+        unavailableSlots: exists
+          ? prev.unavailableSlots.filter((s) => !(s.dayOfWeek === dayOfWeek && s.timeSlotId === timeSlotId))
+          : [...prev.unavailableSlots, { dayOfWeek, timeSlotId }],
+      };
+    });
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -273,6 +321,108 @@ export function TeachersModule({ teachers, onRefresh, onNotify }: TeachersModule
             />
             กำลังปฏิบัติการสอนอยู่
           </label>
+
+          {/* Qualified Subjects */}
+          <div className="rounded-lg border bg-slate-50/70 p-3">
+            <Label className="mb-1.5 block text-xs font-semibold">
+              รายวิชาที่สอนได้ (เว้นว่าง = สอนได้ตามที่มอบหมาย)
+            </Label>
+            <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+              {subjects.map((sub) => {
+                const selected = form.qualifiedSubjectIds.includes(sub.id);
+                return (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => toggleQualifiedSubject(sub.id)}
+                    className={`rounded-md border px-2 py-1 text-xs font-medium transition ${
+                      selected
+                        ? 'border-blue-600 bg-blue-50 text-blue-700'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {sub.code} {sub.shortName}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Unavailable Days */}
+          <div className="rounded-lg border bg-slate-50/70 p-3">
+            <Label className="mb-1.5 block text-xs font-semibold">วันที่ไม่สะดวกสอน (งดจัดตารางทั้งวัน)</Label>
+            <div className="flex flex-wrap gap-1.5">
+              {THAI_DAYS.filter((d) => workingDays.includes(d.id)).map((day) => {
+                const blocked = form.unavailableDays.includes(day.id);
+                return (
+                  <button
+                    key={day.id}
+                    type="button"
+                    onClick={() => toggleUnavailableDay(day.id)}
+                    className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+                      blocked
+                        ? 'border-rose-500 bg-rose-50 text-rose-700'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {day.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Unavailable Specific Slots */}
+          <div className="rounded-lg border bg-slate-50/70 p-3">
+            <Label className="mb-1.5 block text-xs font-semibold">คาบที่ไม่สะดวกสอนเฉพาะจุด (คลิกเพื่อปิด/เปิด)</Label>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-[11px]">
+                <thead>
+                  <tr>
+                    <th className="border bg-white px-1.5 py-1 text-left">วัน</th>
+                    {timeSlots
+                      .filter((s) => !s.isBreak && !s.isActivity)
+                      .map((s) => (
+                        <th key={s.id} className="border bg-white px-1 py-1 text-center font-medium">
+                          {s.name}
+                        </th>
+                      ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {THAI_DAYS.filter((d) => workingDays.includes(d.id)).map((day) => (
+                    <tr key={day.id}>
+                      <td className="border bg-white px-1.5 py-1 font-medium">{day.shortName}</td>
+                      {timeSlots
+                        .filter((s) => !s.isBreak && !s.isActivity)
+                        .map((s) => {
+                          const isDayOff = form.unavailableDays.includes(day.id);
+                          const isSlotOff = form.unavailableSlots.some(
+                            (u) => u.dayOfWeek === day.id && u.timeSlotId === s.id
+                          );
+                          return (
+                            <td key={s.id} className="border p-0.5 text-center">
+                              <button
+                                type="button"
+                                disabled={isDayOff}
+                                onClick={() => toggleUnavailableSlot(day.id, s.id)}
+                                className={`h-6 w-full rounded text-[10px] font-semibold transition ${
+                                  isDayOff || isSlotOff
+                                    ? 'bg-rose-500 text-white'
+                                    : 'bg-white text-slate-400 hover:bg-slate-100'
+                                }`}
+                              >
+                                {isDayOff || isSlotOff ? 'งด' : 'ว่าง'}
+                              </button>
+                            </td>
+                          );
+                        })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
           <div className="flex justify-end gap-2 border-t pt-4">
             <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>

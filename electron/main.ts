@@ -11,6 +11,8 @@ import {
   restoreDatabaseFromBackup,
 } from './db/database';
 import * as service from './services/timetableService';
+import * as scheduler from './services/schedulerService';
+import * as bulkExport from './services/bulkExportService';
 import { TimetableConflictError } from './services/conflictService';
 import { exportTimetableToExcel } from './services/excelService';
 import {
@@ -144,6 +146,29 @@ function registerIpcHandlers(): void {
   handleIpc('timetable:scanAllConflicts', (filters) =>
     service.scanAllSchoolConflicts(filters || {})
   );
+  handleIpc('timetable:toggleLock', (id: number, isLocked: boolean) =>
+    service.toggleTimetableEntryLock(id, isLocked)
+  );
+
+  // Teaching Assignments
+  handleIpc('assignments:list', (filters) => service.getTeachingAssignments(filters || {}));
+  handleIpc('assignments:create', (data) => service.createTeachingAssignment(data));
+  handleIpc('assignments:update', (id: number, data) => service.updateTeachingAssignment(id, data));
+  handleIpc('assignments:delete', (id: number) => service.deleteTeachingAssignment(id));
+  handleIpc('assignments:importFromTimetable', (academicYearId: number, semesterId: number) =>
+    service.importAssignmentsFromTimetable(academicYearId, semesterId)
+  );
+
+  // Automatic Timetable Generator (OR-Tools CP-SAT)
+  handleIpc('scheduler:generate', (payload) =>
+    scheduler.generateTimetableSolutions(payload, (progress) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('scheduler:progress', progress);
+      }
+    })
+  );
+  handleIpc('scheduler:stop', () => scheduler.stopTimetableGeneration());
+  handleIpc('scheduler:apply', (payload) => scheduler.applyGeneratedTimetable(payload));
 
   // Reports
   handleIpc('reports:workload', (filters) => service.getWorkloadReport(filters || {}));
@@ -188,6 +213,69 @@ function registerIpcHandlers(): void {
   handleIpc('export:print', () => {
     if (!mainWindow) throw new Error('Window not ready');
     mainWindow.webContents.print({ silent: false, printBackground: true });
+  });
+
+  // Bulk Export (Multi-Teacher PDF, PNG Folder, PNG ZIP)
+  handleIpc('bulkExport:exportPdf', async (options) => {
+    if (!mainWindow) throw new Error('Window not ready');
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'บันทึกตารางสอนครูรวม (PDF)',
+      defaultPath: `Teacher-Timetables-Bulk-${new Date().toISOString().slice(0, 10)}.pdf`,
+      filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+    });
+    if (result.canceled || !result.filePath) {
+      throw new Error('ยกเลิกการส่งออก PDF');
+    }
+    return bulkExport.exportBulkTeachersPdf(result.filePath, options, (progress) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('bulkExport:progress', progress);
+      }
+    });
+  });
+
+  handleIpc('bulkExport:chooseDirectory', async () => {
+    if (!mainWindow) throw new Error('Window not ready');
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'เลือกโฟลเดอร์สำหรับบันทึกไฟล์ PNG ตารางสอนครู',
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      throw new Error('ยกเลิกการเลือกโฟลเดอร์');
+    }
+    return { dirPath: result.filePaths[0] };
+  });
+
+  handleIpc('bulkExport:chooseZipPath', async () => {
+    if (!mainWindow) throw new Error('Window not ready');
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'บันทึกไฟล์ ZIP รวมตารางสอนครู (PNG)',
+      defaultPath: `Teacher-Timetables-PNG-${new Date().toISOString().slice(0, 10)}.zip`,
+      filters: [{ name: 'ZIP Archive', extensions: ['zip'] }],
+    });
+    if (result.canceled || !result.filePath) {
+      throw new Error('ยกเลิกการบันทึกไฟล์ ZIP');
+    }
+    return { filePath: result.filePath };
+  });
+
+  handleIpc('bulkExport:savePngFile', (payload: { dirPath: string; fileName: string; base64Data: string }) =>
+    bulkExport.saveSingleTeacherPng(payload.dirPath, payload.fileName, payload.base64Data)
+  );
+  handleIpc('bulkExport:startZip', (targetZipPath: string) => bulkExport.startPngZipSession(targetZipPath));
+  handleIpc('bulkExport:addPngToZip', (payload: { fileName: string; base64Data: string }) =>
+    bulkExport.addPngToZipSession(payload.fileName, payload.base64Data)
+  );
+  handleIpc('bulkExport:finishZip', () => bulkExport.finishPngZipSession());
+  handleIpc('bulkExport:cancelZip', () => bulkExport.cancelPngZipSession());
+  handleIpc('bulkExport:openLocation', async (targetPath: string) => {
+    if (!targetPath || !fs.existsSync(targetPath)) {
+      throw new Error('ไม่พบไฟล์หรือโฟลเดอร์ที่ระบุ');
+    }
+    if (fs.statSync(targetPath).isDirectory()) {
+      await shell.openPath(targetPath);
+    } else {
+      shell.showItemInFolder(targetPath);
+    }
   });
 
   // Settings

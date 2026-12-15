@@ -23,6 +23,8 @@ import {
   Sparkles,
   PanelLeftClose,
   PanelLeftOpen,
+  Wand2,
+  FileDown,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -35,6 +37,7 @@ import type {
   Semester,
   Subject,
   Teacher,
+  TeachingAssignment,
   TimeSlot,
   TimetableEntry,
   UpdateStatus,
@@ -43,6 +46,8 @@ import type {
 
 import { DashboardModule } from '@/components/modules/DashboardModule';
 import { TimetableModule } from '@/components/modules/TimetableModule';
+import { AutoGeneratorModule } from '@/components/modules/AutoGeneratorModule';
+import { BulkExportModule } from '@/components/modules/BulkExportModule';
 import { TeachersModule } from '@/components/modules/TeachersModule';
 import { SubjectsModule } from '@/components/modules/SubjectsModule';
 import { ClassroomsModule } from '@/components/modules/ClassroomsModule';
@@ -56,6 +61,8 @@ import { UpdateModule } from '@/components/modules/UpdateModule';
 type NavTab =
   | 'dashboard'
   | 'timetable'
+  | 'autogenerate'
+  | 'bulkexport'
   | 'teachers'
   | 'subjects'
   | 'classrooms'
@@ -69,6 +76,8 @@ type NavTab =
 const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ className?: string }>; group: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'หลัก' },
   { id: 'timetable', label: 'ตารางสอน', icon: CalendarDays, group: 'หลัก' },
+  { id: 'autogenerate', label: 'จัดตารางอัตโนมัติ', icon: Wand2, group: 'หลัก' },
+  { id: 'bulkexport', label: 'ส่งออก PDF / PNG รวม', icon: FileDown, group: 'หลัก' },
   { id: 'workload', label: 'รายงานภาระงานสอน', icon: BarChart3, group: 'หลัก' },
   { id: 'teachers', label: 'จัดการครู', icon: Users, group: 'ข้อมูลพื้นฐาน' },
   { id: 'subjects', label: 'จัดการรายวิชา', icon: BookOpen, group: 'ข้อมูลพื้นฐาน' },
@@ -107,6 +116,7 @@ export default function TeacherTimetableApp() {
   const [academicYears, setAcademicYears] = useState<AcademicYear[]>([]);
   const [semesters, setSemesters] = useState<Semester[]>([]);
   const [entries, setEntries] = useState<TimetableEntry[]>([]);
+  const [assignments, setAssignments] = useState<TeachingAssignment[]>([]);
   const [workload, setWorkload] = useState<WorkloadItem[]>([]);
 
   // Updater status
@@ -159,12 +169,14 @@ export default function TeacherTimetableApp() {
         semesterId: actSem?.id,
       };
 
-      const [ttEntries, wlReport] = await Promise.all([
+      const [ttEntries, wlReport, assignList] = await Promise.all([
         unwrap(api.getTimetable(filters)),
         unwrap(api.getWorkloadReport(filters)),
+        unwrap(api.getTeachingAssignments(filters)),
       ]);
       setEntries(ttEntries);
       setWorkload(wlReport);
+      setAssignments(assignList);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'ไม่สามารถโหลดข้อมูลจากฐานข้อมูลได้', 'error');
     } finally {
@@ -264,9 +276,16 @@ export default function TeacherTimetableApp() {
           }`}
         >
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
-              <GraduationCap className="h-6 w-6" />
-            </div>
+            {settings.schoolLogo ? (
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white p-1 shadow-xs">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={settings.schoolLogo} alt="โลโก้โรงเรียน" className="h-full w-full object-contain" />
+              </div>
+            ) : (
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
+                <GraduationCap className="h-6 w-6" />
+              </div>
+            )}
             {!sidebarCollapsed && (
               <div className="min-w-0">
                 <h1 className="truncate text-sm font-bold text-slate-900">Teacher Timetable</h1>
@@ -551,11 +570,49 @@ export default function TeacherTimetableApp() {
                   onExportExcel={(f) => handleExportExcel(f)}
                   onExportPdf={handleExportPdf}
                   onPrint={handlePrint}
+                  onOpenAutoGenerator={() => setActiveTab('autogenerate')}
+                />
+              )}
+
+              {activeTab === 'autogenerate' && (
+                <AutoGeneratorModule
+                  settings={settings}
+                  activeYear={activeYear}
+                  activeSemester={activeSemester}
+                  teachers={teachers}
+                  subjects={subjects}
+                  classrooms={classrooms}
+                  timeSlots={timeSlots}
+                  entries={entries}
+                  assignments={assignments}
+                  onRefresh={loadAllData}
+                  onNotify={notify}
+                  onNavigateTimetable={() => setActiveTab('timetable')}
+                />
+              )}
+
+              {activeTab === 'bulkexport' && (
+                <BulkExportModule
+                  settings={settings}
+                  activeYear={activeYear}
+                  activeSemester={activeSemester}
+                  teachers={teachers}
+                  timeSlots={timeSlots}
+                  entries={entries}
+                  onRefresh={loadAllData}
+                  onNotify={notify}
                 />
               )}
 
               {activeTab === 'teachers' && (
-                <TeachersModule teachers={teachers} onRefresh={loadAllData} onNotify={notify} />
+                <TeachersModule
+                  teachers={teachers}
+                  subjects={subjects}
+                  timeSlots={timeSlots}
+                  workingDays={settings.workingDays}
+                  onRefresh={loadAllData}
+                  onNotify={notify}
+                />
               )}
 
               {activeTab === 'subjects' && (

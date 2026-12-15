@@ -23,6 +23,8 @@ const emptyForm = {
   department: 'ทั่วไป',
   credits: 1.5,
   periodsPerWeek: 3,
+  periodsPerSession: 1,
+  isHeavy: false,
   color: '#4f46e5',
 };
 
@@ -58,6 +60,8 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
       department: s.department,
       credits: s.credits,
       periodsPerWeek: s.periodsPerWeek,
+      periodsPerSession: s.periodsPerSession || 1,
+      isHeavy: Boolean(s.isHeavy),
       color: s.color,
     });
     setDialogOpen(true);
@@ -229,7 +233,7 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <div>
               <Label className="mb-1 block">หน่วยกิต</Label>
               <Input
@@ -243,7 +247,7 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
               />
             </div>
             <div>
-              <Label className="mb-1 block">จำนวนคาบ/สัปดาห์</Label>
+              <Label className="mb-1 block">คาบ/สัปดาห์</Label>
               <Input
                 type="number"
                 min={1}
@@ -253,7 +257,28 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
                 required
               />
             </div>
+            <div>
+              <Label className="mb-1 block">คาบต่อครั้ง</Label>
+              <Input
+                type="number"
+                min={1}
+                max={6}
+                value={form.periodsPerSession}
+                onChange={(e) => setForm({ ...form, periodsPerSession: Number(e.target.value) })}
+                required
+              />
+            </div>
           </div>
+
+          <label className="flex items-center gap-2 pt-1 text-sm">
+            <input
+              type="checkbox"
+              checked={form.isHeavy}
+              onChange={(e) => setForm({ ...form, isHeavy: e.target.checked })}
+              className="h-4 w-4 rounded border-slate-300"
+            />
+            เป็นรายวิชาหนัก (ระบบจัดตารางจะกระจายวิชาหนักและเน้นช่วงเช้าให้เหมาะสม)
+          </label>
 
           <div className="flex justify-end gap-2 border-t pt-4">
             <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>

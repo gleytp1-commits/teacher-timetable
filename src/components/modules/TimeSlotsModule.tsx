@@ -23,6 +23,7 @@ const emptyForm = {
   startTime: '08:30',
   endTime: '09:30',
   isBreak: false,
+  isActivity: false,
   sortOrder: 1,
 };
 
@@ -42,6 +43,7 @@ export function TimeSlotsModule({ timeSlots, onRefresh, onNotify }: TimeSlotsMod
       startTime: '15:30',
       endTime: '16:30',
       isBreak: false,
+      isActivity: false,
       sortOrder: nextOrder,
     });
     setDialogOpen(true);
@@ -55,6 +57,7 @@ export function TimeSlotsModule({ timeSlots, onRefresh, onNotify }: TimeSlotsMod
       startTime: s.startTime,
       endTime: s.endTime,
       isBreak: s.isBreak,
+      isActivity: Boolean(s.isActivity),
       sortOrder: s.sortOrder,
     });
     setDialogOpen(true);
@@ -126,8 +129,8 @@ export function TimeSlotsModule({ timeSlots, onRefresh, onNotify }: TimeSlotsMod
                       {s.startTime} - {s.endTime}
                     </td>
                     <td className="px-3 py-2.5 text-center">
-                      <Badge variant={s.isBreak ? 'warning' : 'default'}>
-                        {s.isBreak ? 'เวลาพัก' : `คาบสอนที่ ${s.periodNumber}`}
+                      <Badge variant={s.isBreak ? 'warning' : s.isActivity ? 'secondary' : 'default'}>
+                        {s.isBreak ? 'เวลาพัก' : s.isActivity ? 'คาบกิจกรรม' : `คาบสอนที่ ${s.periodNumber}`}
                       </Badge>
                     </td>
                     <td className="px-3 py-2.5 text-right">
@@ -215,15 +218,26 @@ export function TimeSlotsModule({ timeSlots, onRefresh, onNotify }: TimeSlotsMod
                 required
               />
             </div>
-            <label className="mt-5 flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={form.isBreak}
-                onChange={(e) => setForm({ ...form, isBreak: e.target.checked })}
-                className="h-4 w-4 rounded border-slate-300"
-              />
-              เป็นช่วงเวลาพัก (ไม่จัดสอน)
-            </label>
+            <div className="mt-4 space-y-1.5">
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.isBreak}
+                  onChange={(e) => setForm({ ...form, isBreak: e.target.checked, isActivity: e.target.checked ? false : form.isActivity })}
+                  className="h-4 w-4 rounded border-slate-300"
+                />
+                เป็นช่วงเวลาพัก (ไม่จัดสอน)
+              </label>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.isActivity}
+                  onChange={(e) => setForm({ ...form, isActivity: e.target.checked, isBreak: e.target.checked ? false : form.isBreak })}
+                  className="h-4 w-4 rounded border-slate-300"
+                />
+                เป็นคาบกิจกรรม (ไม่จัดสอนอัตโนมัติ)
+              </label>
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 border-t pt-4">

@@ -12,6 +12,9 @@ export const teachers = sqliteTable('teachers', {
   maxPeriodsPerWeek: integer('max_periods_per_week').notNull().default(20),
   color: text('color').notNull().default('#2563eb'),
   isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+  qualifiedSubjectIds: text('qualified_subject_ids').notNull().default('[]'),
+  unavailableDays: text('unavailable_days').notNull().default('[]'),
+  unavailableSlots: text('unavailable_slots').notNull().default('[]'),
   createdAt: text('created_at').notNull(),
 });
 
@@ -23,6 +26,8 @@ export const subjects = sqliteTable('subjects', {
   department: text('department').notNull().default('ทั่วไป'),
   credits: real('credits').notNull().default(1.0),
   periodsPerWeek: integer('periods_per_week').notNull().default(2),
+  periodsPerSession: integer('periods_per_session').notNull().default(1),
+  isHeavy: integer('is_heavy', { mode: 'boolean' }).notNull().default(false),
   color: text('color').notNull().default('#4f46e5'),
   createdAt: text('created_at').notNull(),
 });
@@ -47,6 +52,7 @@ export const timeSlots = sqliteTable('time_slots', {
   startTime: text('start_time').notNull(),
   endTime: text('end_time').notNull(),
   isBreak: integer('is_break', { mode: 'boolean' }).notNull().default(false),
+  isActivity: integer('is_activity', { mode: 'boolean' }).notNull().default(false),
   sortOrder: integer('sort_order').notNull().default(1),
 });
 
@@ -93,8 +99,32 @@ export const timetableEntries = sqliteTable('timetable_entries', {
   studentGroup: text('student_group').notNull().default(''),
   roomOverride: text('room_override').notNull().default(''),
   notes: text('notes').notNull().default(''),
+  isLocked: integer('is_locked', { mode: 'boolean' }).notNull().default(false),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
+});
+
+export const teachingAssignments = sqliteTable('teaching_assignments', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  academicYearId: integer('academic_year_id')
+    .notNull()
+    .references(() => academicYears.id, { onDelete: 'cascade' }),
+  semesterId: integer('semester_id')
+    .notNull()
+    .references(() => semesters.id, { onDelete: 'cascade' }),
+  teacherId: integer('teacher_id')
+    .notNull()
+    .references(() => teachers.id, { onDelete: 'cascade' }),
+  subjectId: integer('subject_id')
+    .notNull()
+    .references(() => subjects.id, { onDelete: 'cascade' }),
+  classroomId: integer('classroom_id')
+    .notNull()
+    .references(() => classrooms.id, { onDelete: 'cascade' }),
+  studentGroup: text('student_group').notNull().default(''),
+  periodsPerWeek: integer('periods_per_week').notNull().default(2),
+  periodsPerSession: integer('periods_per_session').notNull().default(1),
+  createdAt: text('created_at').notNull(),
 });
 
 export const settings = sqliteTable('settings', {

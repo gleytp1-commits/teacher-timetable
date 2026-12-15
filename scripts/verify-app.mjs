@@ -9,6 +9,10 @@ const dbMod = require('../dist-electron/db/database.js');
 const service = require('../dist-electron/services/timetableService.js');
 const conflictMod = require('../dist-electron/services/conflictService.js');
 const excel = require('../dist-electron/services/excelService.js');
+const scheduler = require('../dist-electron/services/schedulerService.js');
+const bulkExport = require('../dist-electron/services/bulkExportService.js');
+const { PDFDocument } = require('pdf-lib');
+const JSZip = require('jszip');
 
 async function runTests() {
   // 0. Unit-test exact Time Overlap Logic
@@ -262,9 +266,166 @@ async function runTests() {
   });
   assert(fs.existsSync(xlsxPath) && fs.statSync(xlsxPath).size > 2000, 'Excel export should produce a valid .xlsx file');
 
+  console.log('6. Testing Automatic School Timetable Generator (OR-Tools CP-SAT .exe) with Multiple Classrooms & Teachers...');
+  // Add a 4th classroom & assign subjects + set unavailable day on a teacher + lock one entry
+  const extraClass = service.createClassroom({
+    name: 'ม.2/2',
+    gradeLevel: 'มัธยมศึกษาปีที่ 2',
+    homeroomTeacherId: teachers[3].id,
+  });
+  // Assign subjects for the 4th classroom matching each teacher's qualified subjects
+  const subByCode = (code) => subjects.find((s) => s.code === code);
+  const extraAssignments = [
+    { teacherId: teachers[0].id, subjectId: subByCode('ท21101').id, periodsPerWeek: 3, periodsPerSession: 1 },
+    { teacherId: teachers[1].id, subjectId: subByCode('ค21101').id, periodsPerWeek: 3, periodsPerSession: 1 },
+    { teacherId: teachers[2].id, subjectId: subByCode('ว21101').id, periodsPerWeek: 3, periodsPerSession: 1 },
+    { teacherId: teachers[3].id, subjectId: subByCode('อ21101').id, periodsPerWeek: 3, periodsPerSession: 1 },
+    { teacherId: teachers[2].id, subjectId: subByCode('ว21102').id, periodsPerWeek: 2, periodsPerSession: 2 },
+    { teacherId: teachers[4].id, subjectId: subByCode('ส21101').id, periodsPerWeek: 3, periodsPerSession: 1 },
+  ];
+  for (const a of extraAssignments) {
+    service.createTeachingAssignment({
+      academicYearId: years[0].id,
+      semesterId: sems[0].id,
+      classroomId: extraClass.id,
+      ...a,
+    });
+  }
+
+  // Mark teacher[4] unavailable on Friday (day 5)
+  service.updateTeacher(teachers[4].id, { unavailableDays: [5] });
+
+  // Lock one existing entry on Monday Period 1 for ม.1/1
+  const currentEntries = service.getTimetable({ academicYearId: years[0].id, semesterId: sems[0].id });
+  const entryToLock = currentEntries.find((e) => e.dayOfWeek === 1 && e.classroomId === classrooms[0].id);
+  assert(entryToLock, 'Should find an entry to lock');
+  service.toggleTimetableEntryLock(entryToLock.id, true);
+
+  // Run CP-SAT Generator for 3 solutions
+  const genResult = await scheduler.generateTimetableSolutions({
+    academicYearId: years[0].id,
+    semesterId: sems[0].id,
+    mode: 'generate',
+    numSolutions: 3,
+    timeLimitSeconds: 20,
+    respectLockedEntries: true,
+  });
+
+  console.log(
+    `   Solver finished: status=${genResult.status}, engine=${genResult.engineType}, solutions=${genResult.solutions.length}, elapsed=${genResult.elapsedMs}ms`
+  );
+  assert.strictEqual(genResult.status, 'ok', `Generator must succeed, got: ${genResult.message}`);
+  assert.strictEqual(genResult.engineType, 'executable', 'Must run compiled Windows timetable-solver.exe');
+  assert.strictEqual(genResult.solutions.length, 3, 'Must produce 3 distinct solutions');
+
+  for (const sol of genResult.solutions) {
+    assert.strictEqual(sol.verifiedHardConstraints, true, 'Every solution must pass independent Hard Constraint verification');
+    assert(sol.entries.length >= 68, `Expected at least 68 scheduled periods across 4 classrooms, got ${sol.entries.length}`);
+    // Verify teacher[4] has NO Friday classes
+    const fridayForT4 = sol.entries.filter((e) => e.teacherId === teachers[4].id && e.dayOfWeek === 5);
+    assert.strictEqual(fridayForT4.length, 0, 'Must respect teacher unavailable day (Friday)');
+    // Verify locked entry is preserved
+    const lockedPreserved = sol.entries.some(
+      (e) =>
+        e.isLocked &&
+        e.dayOfWeek === entryToLock.dayOfWeek &&
+        e.timeSlotId === entryToLock.timeSlotId &&
+        e.teacherId === entryToLock.teacherId &&
+        e.classroomId === entryToLock.classroomId
+    );
+    assert(lockedPreserved, 'Locked period must be preserved in generated solution');
+  }
+
+  // Apply Solution 1 to SQLite & verify 0 conflicts across whole school
+  const applied = scheduler.applyGeneratedTimetable({
+    academicYearId: years[0].id,
+    semesterId: sems[0].id,
+    entries: genResult.solutions[0].entries,
+    keepLockedEntries: true,
+  });
+  assert(applied.savedCount >= 68 && applied.preservedLockedCount === 1, 'Applied schedule must save all entries and preserve locked entry');
+
+  const postApplyScan = service.scanAllSchoolConflicts({
+    academicYearId: years[0].id,
+    semesterId: sems[0].id,
+  });
+  assert.strictEqual(postApplyScan.totalConflicts, 0, 'Applied generated timetable must have 0 conflicts in SQLite');
+
+  // Test Impossible Schedule Detection (overload teacher[0] beyond maxPeriodsPerWeek)
+  service.updateTeacher(teachers[0].id, { maxPeriodsPerWeek: 4 });
+  const infeasibleResult = await scheduler.generateTimetableSolutions({
+    academicYearId: years[0].id,
+    semesterId: sems[0].id,
+    mode: 'generate',
+    numSolutions: 1,
+    timeLimitSeconds: 10,
+    respectLockedEntries: true,
+  });
+  assert.strictEqual(infeasibleResult.status, 'infeasible', 'Overloaded teacher must trigger impossible schedule detection');
+  assert.strictEqual(infeasibleResult.solutions.length, 0, 'Impossible schedule must NEVER return violating solutions');
+  assert(
+    infeasibleResult.diagnostics &&
+      infeasibleResult.diagnostics.reasons.length > 0 &&
+      infeasibleResult.diagnostics.constrainedTeachers.length > 0 &&
+      infeasibleResult.diagnostics.suggestions.length > 0,
+    'Impossible schedule diagnostics must report reasons, constrained teachers, and suggestions'
+  );
+  console.log('   Impossible Schedule Detection verified:', infeasibleResult.diagnostics.reasons[0]);
+
+  console.log('7. Testing Bulk Export PDF (Multi-Teacher, Embedded Thai Fonts), Individual PNGs, and PNG ZIP...');
+  const bulkTeacherIds = teachers.slice(0, 5).map((t) => t.id);
+
+  // 7A. Bulk PDF (A4 Landscape, Sarabun)
+  const bulkPdfPath = path.join(tmpDir, 'bulk-teachers-a4.pdf');
+  const pdfRes = await bulkExport.exportBulkTeachersPdf(bulkPdfPath, {
+    academicYearId: years[0].id,
+    semesterId: sems[0].id,
+    teacherIds: bulkTeacherIds,
+    paperSize: 'A4',
+    orientation: 'landscape',
+    fontFamily: 'Sarabun',
+    sortBy: 'name',
+  });
+  assert.strictEqual(pdfRes.pageCount, 5, 'Bulk PDF must have exactly 1 page per selected teacher');
+  assert(fs.existsSync(bulkPdfPath) && fs.statSync(bulkPdfPath).size > 10000, 'Bulk PDF must be non-empty with embedded Thai font');
+  const loadedPdf = await PDFDocument.load(fs.readFileSync(bulkPdfPath));
+  assert.strictEqual(loadedPdf.getPageCount(), 5, 'Loaded PDF document must contain 5 pages');
+
+  // 7B. Bulk PDF (A3 Portrait, Kanit)
+  const bulkPdfA3Path = path.join(tmpDir, 'bulk-teachers-a3-kanit.pdf');
+  const pdfA3Res = await bulkExport.exportBulkTeachersPdf(bulkPdfA3Path, {
+    academicYearId: years[0].id,
+    semesterId: sems[0].id,
+    teacherIds: bulkTeacherIds.slice(0, 2),
+    paperSize: 'A3',
+    orientation: 'portrait',
+    fontFamily: 'Kanit',
+    sortBy: 'code',
+  });
+  assert.strictEqual(pdfA3Res.pageCount, 2, 'A3 Kanit Bulk PDF must have 2 pages');
+
+  // 7C. Individual PNG Folder & ZIP Export (valid 1x1 PNG sample buffer)
+  const samplePngBase64 =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const pngFolder = path.join(tmpDir, 'png-export');
+  const zipPath = path.join(tmpDir, 'png-export.zip');
+  bulkExport.startPngZipSession(zipPath);
+  for (const t of teachers.slice(0, 5)) {
+    const fileName = `${t.prefix}${t.firstName} ${t.lastName}.png`;
+    const saved = bulkExport.saveSingleTeacherPng(pngFolder, fileName, samplePngBase64);
+    assert(fs.existsSync(saved.filePath), `PNG file for ${fileName} must exist`);
+    bulkExport.addPngToZipSession(fileName, samplePngBase64);
+  }
+  const zipRes = await bulkExport.finishPngZipSession();
+  assert.strictEqual(zipRes.fileCount, 5, 'ZIP must contain 5 teacher PNG files');
+  assert(fs.existsSync(zipPath), 'ZIP file must exist on disk');
+  const loadedZip = await JSZip.loadAsync(fs.readFileSync(zipPath));
+  assert.strictEqual(Object.keys(loadedZip.files).length, 5, 'Unpacked ZIP must contain exactly 5 PNG files');
+  console.log('   Bulk PDF (5 pages A4 Sarabun + 2 pages A3 Kanit), 5 PNG files, and ZIP archive verified!');
+
   dbMod.closeDatabase();
   fs.rmSync(tmpDir, { recursive: true, force: true });
-  console.log('ALL VERIFICATION & CONFLICT DETECTION TESTS PASSED!');
+  console.log('ALL VERIFICATION, CONFLICT DETECTION, OR-TOOLS CP-SAT & BULK EXPORT TESTS PASSED!');
 }
 
 runTests().catch((err) => {

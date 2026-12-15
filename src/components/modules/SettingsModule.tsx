@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Save } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Save, Upload, Trash2, ImageIcon } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,10 +18,30 @@ interface SettingsModuleProps {
 export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModuleProps) {
   const [form, setForm] = useState<AppSettings>(settings);
   const [saving, setSaving] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setForm(settings);
   }, [settings]);
+
+  function handleLogoFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/jpg'].includes(file.type)) {
+      onNotify('กรุณาเลือกไฟล์รูปภาพ PNG หรือ JPG เท่านั้น', 'error');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      onNotify('ไฟล์โลโก้ต้องมีขนาดไม่เกิน 2 MB', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setForm((prev) => ({ ...prev, schoolLogo: String(reader.result || '') }));
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  }
 
   function toggleWorkingDay(dayId: number) {
     const exists = form.workingDays.includes(dayId);
@@ -54,6 +74,54 @@ export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModule
           <CardDescription>ข้อมูลนี้จะถูกนำไปแสดงบนหัวตารางสอน ไฟล์ PDF และไฟล์ Excel</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {/* School Logo Section */}
+          <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-slate-50/70 p-4">
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white shadow-2xs">
+              {form.schoolLogo ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src={form.schoolLogo} alt="โลโก้โรงเรียน" className="h-full w-full object-contain p-1" />
+              ) : (
+                <ImageIcon className="h-8 w-8 text-slate-300" />
+              )}
+            </div>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Label className="block text-sm font-semibold">โลโก้โรงเรียน</Label>
+              <p className="text-xs text-muted-foreground">
+                รองรับไฟล์ PNG หรือ JPG ขนาดไม่เกิน 2 MB — จะนำไปแสดงบนแถบเมนู หัวตารางสอน ไฟล์ PDF และภาพ PNG
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="hidden"
+                  onChange={handleLogoFileChange}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => logoInputRef.current?.click()}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  {form.schoolLogo ? 'เปลี่ยนโลโก้โรงเรียน' : 'อัปโหลดโลโก้โรงเรียน'}
+                </Button>
+                {form.schoolLogo && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setForm((prev) => ({ ...prev, schoolLogo: '' }))}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    ลบโลโก้
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+
           <div>
             <Label className="mb-1.5 block">ชื่อโรงเรียน / สถานศึกษา</Label>
             <Input
