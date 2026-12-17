@@ -404,6 +404,85 @@ export interface BulkPdfOptions {
   sortBy: 'name' | 'code' | 'department';
 }
 
+export interface BulkClassroomPdfOptions {
+  academicYearId?: number;
+  semesterId?: number;
+  classroomIds: number[];
+  paperSize: 'A4' | 'A3';
+  orientation: 'landscape' | 'portrait';
+  fontFamily: 'Sarabun' | 'Kanit';
+  sortBy: 'name' | 'grade';
+}
+
+export interface SubstituteCandidate {
+  teacherId: number;
+  teacherCode: string;
+  teacherName: string;
+  department: string;
+  color: string;
+  isQualified: boolean;
+  sameDepartment: boolean;
+  weeklyPeriods: number;
+  dayPeriods: number;
+  maxPeriodsPerWeek: number;
+  score: number;
+  reasonTag: string;
+}
+
+export interface AbsentPeriodSlot {
+  entryId: number;
+  dayOfWeek: number;
+  timeSlotId: number;
+  slotName: string;
+  startTime: string;
+  endTime: string;
+  subjectId: number;
+  subjectCode: string;
+  subjectName: string;
+  subjectDepartment: string;
+  classroomId: number;
+  classroomName: string;
+  existingSubstitutionId?: number;
+  assignedSubstituteId?: number;
+  assignedSubstituteName?: string;
+  candidates: SubstituteCandidate[];
+}
+
+export interface SubstitutionRecord {
+  id: number;
+  academicYearId: number;
+  semesterId: number;
+  dateIso: string;
+  dayOfWeek: number;
+  timeSlotId: number;
+  absentTeacherId: number;
+  substituteTeacherId: number;
+  subjectId: number;
+  classroomId: number;
+  reason: string;
+  notes: string;
+  createdAt: string;
+  absentTeacherName: string;
+  substituteTeacherName: string;
+  subjectCode: string;
+  subjectName: string;
+  classroomName: string;
+  slotName: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface ExcelImportSummary {
+  teachersAdded: number;
+  teachersUpdated: number;
+  subjectsAdded: number;
+  subjectsUpdated: number;
+  classroomsAdded: number;
+  classroomsUpdated: number;
+  assignmentsAdded: number;
+  warnings: string[];
+}
+
 export interface ElectronAPI {
   // App info
   getAppInfo: () => Promise<IpcResult<{ version: string; dbPath: string; userDataPath: string; platform: string }>>;
@@ -446,6 +525,54 @@ export interface ElectronAPI {
   createSemester: (data: Omit<Semester, 'id'>) => Promise<IpcResult<Semester>>;
   setActiveSemester: (id: number) => Promise<IpcResult<void>>;
   deleteSemester: (id: number) => Promise<IpcResult<void>>;
+  cloneTermData: (payload: {
+    sourceAcademicYearId: number;
+    sourceSemesterId: number;
+    targetAcademicYearId: number;
+    targetSemesterId: number;
+    includeAssignments?: boolean;
+    includeTimetable?: boolean;
+    overwriteTarget?: boolean;
+  }) => Promise<IpcResult<{ copiedAssignments: number; copiedTimetable: number }>>;
+
+  // Substitute Teacher Management
+  findSubstituteCandidates: (params: {
+    academicYearId: number;
+    semesterId: number;
+    absentTeacherId: number;
+    dateIso: string;
+  }) => Promise<IpcResult<{ dayOfWeek: number; periods: AbsentPeriodSlot[] }>>;
+  listSubstitutions: (filters?: {
+    academicYearId?: number;
+    semesterId?: number;
+    dateIso?: string;
+  }) => Promise<IpcResult<SubstitutionRecord[]>>;
+  saveSubstitution: (payload: {
+    academicYearId: number;
+    semesterId: number;
+    dateIso: string;
+    dayOfWeek: number;
+    timeSlotId: number;
+    absentTeacherId: number;
+    substituteTeacherId: number;
+    subjectId: number;
+    classroomId: number;
+    reason?: string;
+    notes?: string;
+  }) => Promise<IpcResult<unknown>>;
+  deleteSubstitution: (id: number) => Promise<IpcResult<void>>;
+  exportSubstitutionNoticePdf: (filters: {
+    academicYearId?: number;
+    semesterId?: number;
+    dateIso: string;
+  }) => Promise<IpcResult<{ filePath: string; count: number }>>;
+
+  // Bulk Excel Import
+  downloadExcelImportTemplate: () => Promise<IpcResult<{ filePath: string }>>;
+  importSchoolExcel: (targetTerm: {
+    academicYearId: number;
+    semesterId: number;
+  }) => Promise<IpcResult<ExcelImportSummary>>;
 
   // Timetable
   getTimetable: (filters: {
@@ -568,6 +695,9 @@ export interface ElectronAPI {
   bulkExportPdf: (
     options: BulkPdfOptions
   ) => Promise<IpcResult<{ filePath: string; pageCount: number; teacherCount: number }>>;
+  bulkExportClassroomsPdf: (
+    options: BulkClassroomPdfOptions
+  ) => Promise<IpcResult<{ filePath: string; pageCount: number; classroomCount: number }>>;
   bulkChooseDirectory: () => Promise<IpcResult<{ dirPath: string }>>;
   bulkChooseZipPath: () => Promise<IpcResult<{ filePath: string }>>;
   bulkSavePngFile: (payload: {

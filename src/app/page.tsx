@@ -25,6 +25,8 @@ import {
   PanelLeftOpen,
   Wand2,
   FileDown,
+  UserCheck,
+  Upload,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -48,6 +50,8 @@ import { DashboardModule } from '@/components/modules/DashboardModule';
 import { TimetableModule } from '@/components/modules/TimetableModule';
 import { AutoGeneratorModule } from '@/components/modules/AutoGeneratorModule';
 import { BulkExportModule } from '@/components/modules/BulkExportModule';
+import { SubstituteModule } from '@/components/modules/SubstituteModule';
+import { ExcelImportModule } from '@/components/modules/ExcelImportModule';
 import { TeachersModule } from '@/components/modules/TeachersModule';
 import { SubjectsModule } from '@/components/modules/SubjectsModule';
 import { ClassroomsModule } from '@/components/modules/ClassroomsModule';
@@ -62,7 +66,9 @@ type NavTab =
   | 'dashboard'
   | 'timetable'
   | 'autogenerate'
+  | 'substitutes'
   | 'bulkexport'
+  | 'excelimport'
   | 'teachers'
   | 'subjects'
   | 'classrooms'
@@ -77,8 +83,10 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ classN
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'หลัก' },
   { id: 'timetable', label: 'ตารางสอน', icon: CalendarDays, group: 'หลัก' },
   { id: 'autogenerate', label: 'จัดตารางอัตโนมัติ', icon: Wand2, group: 'หลัก' },
+  { id: 'substitutes', label: 'จัดครูสอนแทน', icon: UserCheck, group: 'หลัก' },
   { id: 'bulkexport', label: 'ส่งออก PDF / PNG รวม', icon: FileDown, group: 'หลัก' },
   { id: 'workload', label: 'รายงานภาระงานสอน', icon: BarChart3, group: 'หลัก' },
+  { id: 'excelimport', label: 'นำเข้าจาก Excel', icon: Upload, group: 'ข้อมูลพื้นฐาน' },
   { id: 'teachers', label: 'จัดการครู', icon: Users, group: 'ข้อมูลพื้นฐาน' },
   { id: 'subjects', label: 'จัดการรายวิชา', icon: BookOpen, group: 'ข้อมูลพื้นฐาน' },
   { id: 'classrooms', label: 'จัดการห้องเรียน', icon: School, group: 'ข้อมูลพื้นฐาน' },
@@ -638,14 +646,33 @@ export default function TeacherTimetableApp() {
                 />
               )}
 
+              {activeTab === 'substitutes' && (
+                <SubstituteModule
+                  activeYear={activeYear}
+                  activeSemester={activeSemester}
+                  teachers={teachers}
+                  onNotify={notify}
+                />
+              )}
+
               {activeTab === 'bulkexport' && (
                 <BulkExportModule
                   settings={settings}
                   activeYear={activeYear}
                   activeSemester={activeSemester}
                   teachers={teachers}
+                  classrooms={classrooms}
                   timeSlots={timeSlots}
                   entries={entries}
+                  onRefresh={loadAllData}
+                  onNotify={notify}
+                />
+              )}
+
+              {activeTab === 'excelimport' && (
+                <ExcelImportModule
+                  activeYear={activeYear}
+                  activeSemester={activeSemester}
                   onRefresh={loadAllData}
                   onNotify={notify}
                 />

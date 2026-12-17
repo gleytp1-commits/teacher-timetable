@@ -1,12 +1,32 @@
 [
   {
-    "version": "1.2.0",
-    "build": 120,
+    "version": "1.0.8",
+    "build": 108,
     "release_date": "2026-12-17",
     "changes": [
-      "เพิ่มระบบ Auto Update แบบ In-place พร้อมตรวจสอบ SHA-256 และ Rollback อัตโนมัติ",
-      "เพิ่มระบบ Factory Reset 3 รูปแบบ (Reset Settings, Reset Application, Full Reset)",
-      "ปรับปรุงความเร็วการจัดตารางสอนอัตโนมัติด้วย Google OR-Tools CP-SAT"
+      "เพิ่มระบบจัดครูสอนแทน (Substitute Teacher) ค้นหาครูว่างอัตโนมัติพร้อมส่งออกใบแจ้งสอนแทน PDF",
+      "เพิ่มระบบนำเข้าข้อมูลทั้งโรงเรียนจากไฟล์ Excel (.xlsx) พร้อมไฟล์ Template 4 ชีต",
+      "เพิ่มโหมดส่งออกตารางเรียนรวมทุกห้องเรียน (Bulk Export Classrooms PDF / PNG / ZIP)",
+      "เพิ่มระบบคัดลอกข้อมูลข้ามภาคเรียน / ปีการศึกษา (Clone Term)",
+      "เพิ่มปุ่มเคลียร์ตารางเรียน และซ่อน/ล็อกรายวิชาที่จัดครบชั่วโมงแล้วไม่ให้ลากวางเกิน"
+    ]
+  },
+  {
+    "version": "1.0.7",
+    "build": 107,
+    "release_date": "2026-12-17",
+    "changes": [
+      "รองรับการส่งออกภาพ PNG ทั้งแบบ 1 รูป (เดี่ยวหรือรวมทุกคน) และแบบหลายรูปแยกไฟล์/ZIP",
+      "เพิ่มปุ่มบันทึกตารางสอนเป็นภาพ PNG 1 คลิกบนหน้าตารางสอนหลัก"
+    ]
+  },
+  {
+    "version": "1.0.6",
+    "build": 106,
+    "release_date": "2026-12-17",
+    "changes": [
+      "เพิ่มระบบ Auto Update แบบ In-place (HTTPS, SHA-256, Digital Signature, Pause/Resume, Rollback)",
+      "เพิ่มระบบ Factory Reset 3 รูปแบบ (Reset Settings, Reset Application, Full Reset)"
     ]
   },
   {
@@ -14,8 +34,8 @@
     "build": 105,
     "release_date": "2026-12-15",
     "changes": [
-      "เพิ่มระบบจัดตารางเรียนอัตโนมัติ (OR-Tools CP-SAT)",
-      "เพิ่มระบบส่งออกตารางสอนครูหลายคนพร้อมกัน (PDF / PNG / ZIP)"
+      "เพิ่มระบบจัดตารางเรียนอัตโนมัติ (Google OR-Tools CP-SAT Offline 100%)",
+      "เพิ่มระบบส่งออกตารางสอนครูหลายคนพร้อมกัน (Bulk Export PDF, PNG และ ZIP)"
     ]
   }
 ]

@@ -40,6 +40,18 @@ const electronAPI = {
   createSemester: (data: unknown) => ipcRenderer.invoke('semesters:create', data),
   setActiveSemester: (id: number) => ipcRenderer.invoke('semesters:setActive', id),
   deleteSemester: (id: number) => ipcRenderer.invoke('semesters:delete', id),
+  cloneTermData: (payload: unknown) => ipcRenderer.invoke('terms:clone', payload),
+
+  // Substitute Teacher Management
+  findSubstituteCandidates: (params: unknown) => ipcRenderer.invoke('substitutions:findCandidates', params),
+  listSubstitutions: (filters?: unknown) => ipcRenderer.invoke('substitutions:list', filters),
+  saveSubstitution: (payload: unknown) => ipcRenderer.invoke('substitutions:save', payload),
+  deleteSubstitution: (id: number) => ipcRenderer.invoke('substitutions:delete', id),
+  exportSubstitutionNoticePdf: (filters: unknown) => ipcRenderer.invoke('substitutions:exportNoticePdf', filters),
+
+  // Bulk Excel Import
+  downloadExcelImportTemplate: () => ipcRenderer.invoke('excelImport:downloadTemplate'),
+  importSchoolExcel: (targetTerm: unknown) => ipcRenderer.invoke('excelImport:importFile', targetTerm),
 
   // Timetable
   getTimetable: (filters: unknown) => ipcRenderer.invoke('timetable:list', filters),
@@ -83,6 +95,7 @@ const electronAPI = {
 
   // Bulk Export PDF & PNG
   bulkExportPdf: (options: unknown) => ipcRenderer.invoke('bulkExport:exportPdf', options),
+  bulkExportClassroomsPdf: (options: unknown) => ipcRenderer.invoke('bulkExport:exportClassroomsPdf', options),
   bulkChooseDirectory: () => ipcRenderer.invoke('bulkExport:chooseDirectory'),
   bulkChooseZipPath: () => ipcRenderer.invoke('bulkExport:chooseZipPath'),
   bulkSavePngFile: (payload: unknown) => ipcRenderer.invoke('bulkExport:savePngFile', payload),

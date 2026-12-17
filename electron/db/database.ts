@@ -246,6 +246,24 @@ function createTablesIfNotExist(): void {
       value TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS substitutions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      academic_year_id INTEGER NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
+      semester_id INTEGER NOT NULL REFERENCES semesters(id) ON DELETE CASCADE,
+      date_iso TEXT NOT NULL,
+      day_of_week INTEGER NOT NULL,
+      time_slot_id INTEGER NOT NULL REFERENCES time_slots(id) ON DELETE CASCADE,
+      absent_teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+      substitute_teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,
+      subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+      classroom_id INTEGER NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+      reason TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_substitutions_date ON substitutions(date_iso, academic_year_id, semester_id);
   `);
 }
 

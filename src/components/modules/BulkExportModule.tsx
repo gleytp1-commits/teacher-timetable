@@ -26,6 +26,8 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { getElectronAPI, unwrap } from '@/lib/api';
 import {
+  renderClassroomTimetableCanvas,
+  renderCombinedClassroomsTimetableCanvas,
   renderCombinedTeachersTimetableCanvas,
   renderTeacherTimetableCanvas,
 } from '@/lib/timetableCanvasRenderer';
@@ -33,6 +35,7 @@ import type {
   AcademicYear,
   AppSettings,
   BulkExportProgress,
+  Classroom,
   Semester,
   Teacher,
   TimeSlot,
@@ -44,6 +47,7 @@ interface BulkExportModuleProps {
   activeYear?: AcademicYear;
   activeSemester?: Semester;
   teachers: Teacher[];
+  classrooms: Classroom[];
   timeSlots: TimeSlot[];
   entries: TimetableEntry[];
   onRefresh: () => Promise<void>;
@@ -65,15 +69,21 @@ export function BulkExportModule({
   activeYear,
   activeSemester,
   teachers,
+  classrooms,
   timeSlots,
   entries,
   onRefresh,
   onNotify,
 }: BulkExportModuleProps) {
-  // Teacher selection state
+  // Target entity mode: Teachers vs Classrooms
+  const [entityMode, setEntityMode] = useState<'teachers' | 'classrooms'>('teachers');
+
+  // Teacher & Classroom selection state
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set(teachers.map((t) => t.id)));
+  const [selectedClassIds, setSelectedClassIds] = useState<Set<number>>(() => new Set(classrooms.map((c) => c.id)));
   const [search, setSearch] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('ALL');
+  const [gradeFilter, setGradeFilter] = useState('ALL');
 
   // Export configuration state
   const [exportFormat, setExportFormat] = useState<'pdf' | 'png'>('pdf');
@@ -114,6 +124,15 @@ export function BulkExportModule({
       return prev;
     });
   }, [teachers]);
+
+  useEffect(() => {
+    setSelectedClassIds((prev) => {
+      if (prev.size === 0 && classrooms.length > 0) {
+        return new Set(classrooms.map((c) => c.id));
+      }
+      return prev;
+    });
+  }, [classrooms]);
 
   // Listen for backend PDF progress events
   useEffect(() => {
@@ -176,46 +195,98 @@ export function BulkExportModule({
     return found ? { w: found.w, h: found.h } : { w: 1920, h: 1080 };
   }, [exportFormat, paperSize, orientation, resolutionPreset, customWidth, customHeight]);
 
+  const grades = useMemo(() => {
+    const set = new Set(classrooms.map((c) => c.gradeLevel).filter(Boolean));
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'th'));
+  }, [classrooms]);
+
+  const periodCountByClassroom = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const e of entries) {
+      map.set(e.classroomId, (map.get(e.classroomId) || 0) + 1);
+    }
+    return map;
+  }, [entries]);
+
+  const filteredClassrooms = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return classrooms.filter((c) => {
+      if (gradeFilter !== 'ALL' && c.gradeLevel !== gradeFilter) return false;
+      if (!q) return true;
+      return `${c.name} ${c.gradeLevel}`.toLowerCase().includes(q);
+    });
+  }, [classrooms, search, gradeFilter]);
+
+  const selectedClassroomsSorted = useMemo(() => {
+    const list = classrooms.filter((c) => selectedClassIds.has(c.id));
+    list.sort((a, b) => a.name.localeCompare(b.name, 'th'));
+    return list;
+  }, [classrooms, selectedClassIds]);
+
+  const activeCount = entityMode === 'teachers' ? selectedTeachersSorted.length : selectedClassroomsSorted.length;
+
   // Keep preview index in bounds
-  const safePreviewIdx = selectedTeachersSorted.length > 0 ? Math.min(previewIdx, selectedTeachersSorted.length - 1) : 0;
-  const previewTeacher = selectedTeachersSorted[safePreviewIdx] || null;
+  const safePreviewIdx = activeCount > 0 ? Math.min(previewIdx, activeCount - 1) : 0;
+  const previewTeacher = entityMode === 'teachers' ? selectedTeachersSorted[safePreviewIdx] || null : null;
+  const previewClassroom = entityMode === 'classrooms' ? selectedClassroomsSorted[safePreviewIdx] || null : null;
 
   // Render live preview using the exact same shared Canvas renderer
   useEffect(() => {
     let cancelled = false;
-    if (!previewTeacher) {
-      setPreviewUrl('');
-      return;
-    }
-
     const previewScale = Math.min(1, 1280 / Math.max(targetDims.w, targetDims.h));
     const pw = Math.max(640, Math.round(targetDims.w * previewScale));
     const ph = Math.max(400, Math.round(targetDims.h * previewScale));
 
-    renderTeacherTimetableCanvas({
-      teacher: previewTeacher,
-      entries,
-      timeSlots,
-      settings,
-      activeYear,
-      activeSemester,
-      width: pw,
-      height: ph,
-      fontFamily,
-    })
-      .then((canvas) => {
-        if (!cancelled) {
-          setPreviewUrl(canvas.toDataURL('image/png'));
-        }
+    if (entityMode === 'teachers') {
+      if (!previewTeacher) {
+        setPreviewUrl('');
+        return;
+      }
+      renderTeacherTimetableCanvas({
+        teacher: previewTeacher,
+        entries,
+        timeSlots,
+        settings,
+        activeYear,
+        activeSemester,
+        width: pw,
+        height: ph,
+        fontFamily,
       })
-      .catch(() => {
-        if (!cancelled) setPreviewUrl('');
-      });
+        .then((canvas) => {
+          if (!cancelled) setPreviewUrl(canvas.toDataURL('image/png'));
+        })
+        .catch(() => {
+          if (!cancelled) setPreviewUrl('');
+        });
+    } else {
+      if (!previewClassroom) {
+        setPreviewUrl('');
+        return;
+      }
+      renderClassroomTimetableCanvas({
+        classroom: previewClassroom,
+        entries,
+        timeSlots,
+        settings,
+        activeYear,
+        activeSemester,
+        width: pw,
+        height: ph,
+        fontFamily,
+      })
+        .then((canvas) => {
+          if (!cancelled) setPreviewUrl(canvas.toDataURL('image/png'));
+        })
+        .catch(() => {
+          if (!cancelled) setPreviewUrl('');
+        });
+    }
 
     return () => {
       cancelled = true;
     };
-  }, [previewTeacher, entries, timeSlots, settings, activeYear, activeSemester, targetDims, fontFamily]);
+  }, [entityMode, previewTeacher, previewClassroom, entries, timeSlots, settings, activeYear, activeSemester, targetDims, fontFamily]);
 
   function toggleTeacher(id: number) {
     setSelectedIds((prev) => {
@@ -226,20 +297,45 @@ export function BulkExportModule({
     });
   }
 
-  function selectAllFiltered() {
-    setSelectedIds((prev) => {
+  function toggleClassroom(id: number) {
+    setSelectedClassIds((prev) => {
       const next = new Set(prev);
-      for (const t of filteredTeachers) next.add(t.id);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
       return next;
     });
   }
 
+  function selectAllFiltered() {
+    if (entityMode === 'teachers') {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const t of filteredTeachers) next.add(t.id);
+        return next;
+      });
+    } else {
+      setSelectedClassIds((prev) => {
+        const next = new Set(prev);
+        for (const c of filteredClassrooms) next.add(c.id);
+        return next;
+      });
+    }
+  }
+
   function deselectAllFiltered() {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      for (const t of filteredTeachers) next.delete(t.id);
-      return next;
-    });
+    if (entityMode === 'teachers') {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const t of filteredTeachers) next.delete(t.id);
+        return next;
+      });
+    } else {
+      setSelectedClassIds((prev) => {
+        const next = new Set(prev);
+        for (const c of filteredClassrooms) next.delete(c.id);
+        return next;
+      });
+    }
   }
 
   async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -274,8 +370,11 @@ export function BulkExportModule({
   }
 
   async function handleExport() {
-    if (selectedTeachersSorted.length === 0) {
-      onNotify('กรุณาเลือกครูอย่างน้อย 1 ท่านก่อนส่งออก', 'error');
+    if (activeCount === 0) {
+      onNotify(
+        entityMode === 'teachers' ? 'กรุณาเลือกครูอย่างน้อย 1 ท่านก่อนส่งออก' : 'กรุณาเลือกห้องเรียนอย่างน้อย 1 ห้องก่อนส่งออก',
+        'error'
+      );
       return;
     }
 
@@ -284,6 +383,112 @@ export function BulkExportModule({
 
     try {
       const api = getElectronAPI();
+
+      if (entityMode === 'classrooms') {
+        const total = selectedClassroomsSorted.length;
+        if (exportFormat === 'pdf') {
+          setProgress({ current: 0, total, percent: 5, message: 'กำลังสร้างไฟล์ PDF ตารางเรียนห้องเรียน...' });
+          const res = await unwrap(
+            api.bulkExportClassroomsPdf({
+              academicYearId: activeYear?.id,
+              semesterId: activeSemester?.id,
+              classroomIds: selectedClassroomsSorted.map((c) => c.id),
+              paperSize,
+              orientation,
+              fontFamily,
+              sortBy: 'name',
+            })
+          );
+          setLastExport({
+            path: res.filePath,
+            summary: `สร้างไฟล์ PDF ห้องเรียนสำเร็จ (${res.pageCount} หน้า / ${res.classroomCount} ห้อง)`,
+          });
+          onNotify(`ส่งออก PDF ห้องเรียนสำเร็จ (${res.pageCount} หน้า)`, 'success');
+          return;
+        }
+
+        if (pngPackageMode === 'single') {
+          const combinedCanvas = await renderCombinedClassroomsTimetableCanvas({
+            classrooms: selectedClassroomsSorted,
+            entries,
+            timeSlots,
+            settings,
+            activeYear,
+            activeSemester,
+            width: targetDims.w,
+            height: targetDims.h,
+            fontFamily,
+            onPageProgress: (cur, tot, name) => {
+              setProgress({ current: cur, total: tot, percent: Math.round((cur / tot) * 85), message: `กำลังวาดตาราง (${cur}/${tot}): ${name}` });
+            },
+          });
+          const base64Data = combinedCanvas.toDataURL('image/png');
+          combinedCanvas.width = 1;
+          combinedCanvas.height = 1;
+          const defaultFileName = total === 1 ? `ตารางเรียน_${selectedClassroomsSorted[0].name}` : `ตารางเรียนรวม_${total}_ห้อง`;
+          const saved = await unwrap(api.bulkSaveSinglePngDialog({ defaultFileName, base64Data }));
+          setProgress({ current: total, total, percent: 100, message: 'บันทึกไฟล์ภาพ PNG สำเร็จ!' });
+          setLastExport({ path: saved.filePath, summary: `บันทึกภาพ PNG ห้องเรียน 1 รูปสำเร็จ (${total} ห้อง)` });
+          onNotify('บันทึกภาพ PNG ห้องเรียนสำเร็จแล้ว', 'success');
+          return;
+        }
+
+        let dirPath = '';
+        if (pngPackageMode === 'folder') {
+          const picked = await unwrap(api.bulkChooseDirectory());
+          dirPath = picked.dirPath;
+        } else {
+          const picked = await unwrap(api.bulkChooseZipPath());
+          await unwrap(api.bulkStartZip(picked.filePath));
+        }
+
+        try {
+          for (let i = 0; i < total; i++) {
+            const cls = selectedClassroomsSorted[i];
+            const fileName = `ห้อง_${cls.name}.png`;
+            setProgress({
+              current: i + 1,
+              total,
+              percent: Math.round(((i + 0.5) / total) * 95),
+              message: `กำลังสร้างภาพ PNG (${i + 1}/${total}): ห้อง ${cls.name}`,
+            });
+            await new Promise((r) => requestAnimationFrame(() => r(null)));
+            const canvas = await renderClassroomTimetableCanvas({
+              classroom: cls,
+              entries,
+              timeSlots,
+              settings,
+              activeYear,
+              activeSemester,
+              width: targetDims.w,
+              height: targetDims.h,
+              fontFamily,
+            });
+            const base64Data = canvas.toDataURL('image/png');
+            canvas.width = 1;
+            canvas.height = 1;
+            if (pngPackageMode === 'folder') {
+              await unwrap(api.bulkSavePngFile({ dirPath, fileName, base64Data }));
+            } else {
+              await unwrap(api.bulkAddPngToZip({ fileName, base64Data }));
+            }
+          }
+          if (pngPackageMode === 'zip') {
+            const zipRes = await unwrap(api.bulkFinishZip());
+            setProgress({ current: total, total, percent: 100, message: `สร้างไฟล์ ZIP สำเร็จ (${zipRes.fileCount} ห้อง)` });
+            setLastExport({ path: zipRes.filePath, summary: `สร้างไฟล์ ZIP ตารางเรียนสำเร็จ (${zipRes.fileCount} ห้อง)` });
+            onNotify(`ส่งออก PNG ZIP ห้องเรียนสำเร็จ (${zipRes.fileCount} ไฟล์)`, 'success');
+          } else {
+            setProgress({ current: total, total, percent: 100, message: `บันทึก PNG ห้องเรียนสำเร็จ (${total} ไฟล์)` });
+            setLastExport({ path: dirPath, summary: `บันทึกไฟล์ PNG แยกห้องเรียนสำเร็จทั้งหมด ${total} ไฟล์` });
+            onNotify(`บันทึกไฟล์ PNG ห้องเรียนสำเร็จ ${total} ไฟล์`, 'success');
+          }
+        } catch (innerErr) {
+          if (pngPackageMode === 'zip') await api.bulkCancelZip().catch(() => {});
+          throw innerErr;
+        }
+        return;
+      }
 
       if (exportFormat === 'pdf') {
         setProgress({
@@ -493,44 +698,91 @@ export function BulkExportModule({
 
   return (
     <div className="space-y-4">
+      {/* Mode Switcher: Teachers vs Classrooms */}
+      <div className="inline-flex rounded-xl border bg-white p-1 shadow-2xs">
+        <button
+          type="button"
+          onClick={() => {
+            setEntityMode('teachers');
+            setPreviewIdx(0);
+          }}
+          className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
+            entityMode === 'teachers' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          ส่งออกตารางสอนครู ({teachers.length} ท่าน)
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setEntityMode('classrooms');
+            setPreviewIdx(0);
+          }}
+          className={`rounded-lg px-4 py-2 text-xs font-bold transition ${
+            entityMode === 'classrooms' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          ส่งออกตารางเรียนห้องเรียน ({classrooms.length} ห้อง)
+        </button>
+      </div>
+
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        {/* LEFT COLUMN: TEACHER SELECTION */}
+        {/* LEFT COLUMN: TEACHER OR CLASSROOM SELECTION */}
         <Card className="xl:col-span-5">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <CardTitle className="text-base">เลือกครูผู้สอน</CardTitle>
-                <CardDescription>เลือกครูที่ต้องการส่งออกตารางสอนพร้อมกัน</CardDescription>
+                <CardTitle className="text-base">
+                  {entityMode === 'teachers' ? 'เลือกครูผู้สอน' : 'เลือกห้องเรียน'}
+                </CardTitle>
+                <CardDescription>
+                  {entityMode === 'teachers'
+                    ? 'เลือกครูที่ต้องการส่งออกตารางสอนพร้อมกัน'
+                    : 'เลือกห้องเรียนที่ต้องการส่งออกตารางเรียนสำหรับติดหน้าห้อง'}
+                </CardDescription>
               </div>
               <Badge variant="default" className="text-xs">
-                เลือกแล้ว {selectedIds.size} / {teachers.length} ท่าน
+                {entityMode === 'teachers'
+                  ? `เลือกแล้ว ${selectedIds.size} / ${teachers.length} ท่าน`
+                  : `เลือกแล้ว ${selectedClassIds.size} / ${classrooms.length} ห้อง`}
               </Badge>
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
-            {/* Search & Department Filter */}
+            {/* Search & Department/Grade Filter */}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="relative">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="ค้นหาชื่อครู หรือรหัส..."
+                  placeholder={entityMode === 'teachers' ? 'ค้นหาชื่อครู หรือรหัส...' : 'ค้นหาชื่อห้อง หรือระดับชั้น...'}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="pl-8 text-xs"
                 />
               </div>
-              <Select
-                value={departmentFilter}
-                onChange={(e) => setDepartmentFilter(e.target.value)}
-                className="text-xs"
-              >
-                <option value="ALL">ทุกกลุ่มสาระ ({teachers.length})</option>
-                {departments.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </Select>
+              {entityMode === 'teachers' ? (
+                <Select
+                  value={departmentFilter}
+                  onChange={(e) => setDepartmentFilter(e.target.value)}
+                  className="text-xs"
+                >
+                  <option value="ALL">ทุกกลุ่มสาระ ({teachers.length})</option>
+                  {departments.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <Select value={gradeFilter} onChange={(e) => setGradeFilter(e.target.value)} className="text-xs">
+                  <option value="ALL">ทุกระดับชั้น ({classrooms.length})</option>
+                  {grades.map((g) => (
+                    <option key={g} value={g}>
+                      {g}
+                    </option>
+                  ))}
+                </Select>
+              )}
             </div>
 
             {/* Select All / Deselect All */}
@@ -545,47 +797,87 @@ export function BulkExportModule({
                   Deselect All
                 </Button>
               </div>
-              <span className="text-[11px] text-muted-foreground">แสดง {filteredTeachers.length} ท่าน</span>
+              <span className="text-[11px] text-muted-foreground">
+                แสดง {entityMode === 'teachers' ? `${filteredTeachers.length} ท่าน` : `${filteredClassrooms.length} ห้อง`}
+              </span>
             </div>
 
-            {/* Teacher Checkbox List */}
+            {/* Checkbox List */}
             <div className="max-h-[430px] divide-y overflow-y-auto rounded-lg border">
-              {filteredTeachers.map((t) => {
-                const checked = selectedIds.has(t.id);
-                const count = periodCountByTeacher.get(t.id) || 0;
-                return (
-                  <label
-                    key={t.id}
-                    className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-xs transition ${
-                      checked ? 'bg-blue-50/50' : 'hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleTeacher(t.id)}
-                        className="h-4 w-4 rounded border-slate-300 accent-blue-600"
-                      />
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
-                      <div className="min-w-0">
-                        <p className="truncate font-semibold text-slate-900">
-                          {t.prefix}
-                          {t.firstName} {t.lastName}
-                        </p>
-                        <p className="truncate text-[11px] text-muted-foreground">
-                          {t.code} • {t.department}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge variant="secondary" className="shrink-0 text-[10px]">
-                      {count} คาบ
-                    </Badge>
-                  </label>
-                );
-              })}
-              {filteredTeachers.length === 0 && (
-                <div className="py-10 text-center text-xs text-muted-foreground">ไม่พบรายชื่อครูที่ค้นหา</div>
+              {entityMode === 'teachers' ? (
+                <>
+                  {filteredTeachers.map((t) => {
+                    const checked = selectedIds.has(t.id);
+                    const count = periodCountByTeacher.get(t.id) || 0;
+                    return (
+                      <label
+                        key={t.id}
+                        className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-xs transition ${
+                          checked ? 'bg-blue-50/50' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleTeacher(t.id)}
+                            className="h-4 w-4 rounded border-slate-300 accent-blue-600"
+                          />
+                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: t.color }} />
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-slate-900">
+                              {t.prefix}
+                              {t.firstName} {t.lastName}
+                            </p>
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {t.code} • {t.department}
+                            </p>
+                          </div>
+                        </div>
+                        <Badge variant="secondary" className="shrink-0 text-[10px]">
+                          {count} คาบ
+                        </Badge>
+                      </label>
+                    );
+                  })}
+                  {filteredTeachers.length === 0 && (
+                    <div className="py-10 text-center text-xs text-muted-foreground">ไม่พบรายชื่อครูที่ค้นหา</div>
+                  )}
+                </>
+              ) : (
+                <>
+                  {filteredClassrooms.map((c) => {
+                    const checked = selectedClassIds.has(c.id);
+                    const count = periodCountByClassroom.get(c.id) || 0;
+                    return (
+                      <label
+                        key={c.id}
+                        className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-xs transition ${
+                          checked ? 'bg-blue-50/50' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleClassroom(c.id)}
+                            className="h-4 w-4 rounded border-slate-300 accent-blue-600"
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-slate-900">ห้อง {c.name}</p>
+                            <p className="truncate text-[11px] text-muted-foreground">{c.gradeLevel}</p>
+                          </div>
+                        </div>
+                        <Badge variant="secondary" className="shrink-0 text-[10px]">
+                          {count} คาบ
+                        </Badge>
+                      </label>
+                    );
+                  })}
+                  {filteredClassrooms.length === 0 && (
+                    <div className="py-10 text-center text-xs text-muted-foreground">ไม่พบห้องเรียนที่ค้นหา</div>
+                  )}
+                </>
               )}
             </div>
           </CardContent>
@@ -786,14 +1078,14 @@ export function BulkExportModule({
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <div className="text-xs text-muted-foreground">
                     {exportFormat === 'pdf'
-                      ? `จะสร้าง PDF รวม ${selectedTeachersSorted.length} หน้า (${paperSize} ${orientation === 'landscape' ? 'แนวนอน' : 'แนวตั้ง'})`
+                      ? `จะสร้าง PDF รวม ${activeCount} หน้า (${paperSize} ${orientation === 'landscape' ? 'แนวนอน' : 'แนวตั้ง'})`
                       : pngPackageMode === 'single'
-                        ? `จะสร้างไฟล์ภาพ PNG 1 รูป (${selectedTeachersSorted.length} ท่าน • ${targetDims.w}×${targetDims.h} px)`
-                        : `จะสร้างภาพ PNG ${selectedTeachersSorted.length} ไฟล์ ขนาด ${targetDims.w}×${targetDims.h} px`}
+                        ? `จะสร้างไฟล์ภาพ PNG 1 รูป (${activeCount} รายการ • ${targetDims.w}×${targetDims.h} px)`
+                        : `จะสร้างภาพ PNG ${activeCount} ไฟล์ ขนาด ${targetDims.w}×${targetDims.h} px`}
                   </div>
                   <Button
                     onClick={handleExport}
-                    disabled={exporting || selectedTeachersSorted.length === 0}
+                    disabled={exporting || activeCount === 0}
                     className="bg-blue-600 hover:bg-blue-700"
                   >
                     {exportFormat === 'pdf' ? (
@@ -806,12 +1098,12 @@ export function BulkExportModule({
                     {exporting
                       ? 'กำลังส่งออก...'
                       : exportFormat === 'pdf'
-                        ? `Export PDF (${selectedTeachersSorted.length} ท่าน)`
+                        ? `Export PDF (${activeCount} หน้า)`
                         : pngPackageMode === 'single'
-                          ? `Export PNG 1 รูป (${selectedTeachersSorted.length} ท่าน)`
+                          ? `Export PNG 1 รูป (${activeCount} รายการ)`
                           : pngPackageMode === 'zip'
-                            ? `Export PNG ZIP (${selectedTeachersSorted.length} ไฟล์)`
-                            : `Export PNG หลายรูป (${selectedTeachersSorted.length} ไฟล์)`}
+                            ? `Export PNG ZIP (${activeCount} ไฟล์)`
+                            : `Export PNG หลายรูป (${activeCount} ไฟล์)`}
                   </Button>
                 </div>
               </div>
@@ -842,7 +1134,7 @@ export function BulkExportModule({
                 <Eye className="h-4 w-4 text-blue-600" />
                 <CardTitle className="text-sm">ตัวอย่างก่อนบันทึก (Preview)</CardTitle>
               </div>
-              {selectedTeachersSorted.length > 0 && (
+              {activeCount > 0 && (
                 <div className="flex items-center gap-1.5">
                   <Button
                     type="button"
@@ -855,18 +1147,22 @@ export function BulkExportModule({
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
                   <span className="min-w-[140px] truncate text-center text-xs font-semibold text-slate-700">
-                    {safePreviewIdx + 1}/{selectedTeachersSorted.length}:{' '}
-                    {previewTeacher
-                      ? `${previewTeacher.prefix}${previewTeacher.firstName} ${previewTeacher.lastName}`
-                      : '-'}
+                    {safePreviewIdx + 1}/{activeCount}:{' '}
+                    {entityMode === 'teachers'
+                      ? previewTeacher
+                        ? `${previewTeacher.prefix}${previewTeacher.firstName} ${previewTeacher.lastName}`
+                        : '-'
+                      : previewClassroom
+                        ? `ห้อง ${previewClassroom.name}`
+                        : '-'}
                   </span>
                   <Button
                     type="button"
                     variant="outline"
                     size="icon"
                     className="h-7 w-7"
-                    disabled={safePreviewIdx >= selectedTeachersSorted.length - 1}
-                    onClick={() => setPreviewIdx((i) => Math.min(selectedTeachersSorted.length - 1, i + 1))}
+                    disabled={safePreviewIdx >= activeCount - 1}
+                    onClick={() => setPreviewIdx((i) => Math.min(activeCount - 1, i + 1))}
                   >
                     <ChevronRight className="h-4 w-4" />
                   </Button>

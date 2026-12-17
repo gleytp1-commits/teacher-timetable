@@ -13,6 +13,8 @@ import {
 import * as service from './services/timetableService';
 import * as scheduler from './services/schedulerService';
 import * as bulkExport from './services/bulkExportService';
+import * as substituteSvc from './services/substituteService';
+import * as excelImportSvc from './services/excelImportService';
 import { TimetableConflictError } from './services/conflictService';
 import { exportTimetableToExcel } from './services/excelService';
 import {
@@ -138,6 +140,52 @@ function registerIpcHandlers(): void {
   handleIpc('semesters:create', (data) => service.createSemester(data));
   handleIpc('semesters:setActive', (id: number) => service.setActiveSemester(id));
   handleIpc('semesters:delete', (id: number) => service.deleteSemester(id));
+  handleIpc('terms:clone', (payload) => service.cloneTermData(payload));
+
+  // Substitute Teacher Management
+  handleIpc('substitutions:findCandidates', (params) => substituteSvc.findSubstituteCandidates(params));
+  handleIpc('substitutions:list', (filters) => substituteSvc.listSubstitutions(filters || {}));
+  handleIpc('substitutions:save', (payload) => substituteSvc.saveSubstitution(payload));
+  handleIpc('substitutions:delete', (id: number) => substituteSvc.deleteSubstitution(id));
+  handleIpc('substitutions:exportNoticePdf', async (filters: { academicYearId?: number; semesterId?: number; dateIso: string }) => {
+    if (!mainWindow) throw new Error('Window not ready');
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'บันทึกใบแจ้งการสอนแทน (PDF)',
+      defaultPath: `Substitute-Notice-${filters.dateIso || new Date().toISOString().slice(0, 10)}.pdf`,
+      filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+    });
+    if (result.canceled || !result.filePath) {
+      throw new Error('ยกเลิกการบันทึกใบแจ้งสอนแทน');
+    }
+    return substituteSvc.exportSubstitutionNoticePdf(result.filePath, filters);
+  });
+
+  // Bulk Excel Import
+  handleIpc('excelImport:downloadTemplate', async () => {
+    if (!mainWindow) throw new Error('Window not ready');
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'บันทึกไฟล์ตัวอย่าง Excel สำหรับนำเข้าข้อมูลโรงเรียน',
+      defaultPath: 'Teacher-Timetable-Import-Template.xlsx',
+      filters: [{ name: 'Excel Workbook', extensions: ['xlsx'] }],
+    });
+    if (result.canceled || !result.filePath) {
+      throw new Error('ยกเลิกการดาวน์โหลดไฟล์ตัวอย่าง');
+    }
+    return excelImportSvc.generateImportTemplateExcel(result.filePath);
+  });
+
+  handleIpc('excelImport:importFile', async (targetTerm: { academicYearId: number; semesterId: number }) => {
+    if (!mainWindow) throw new Error('Window not ready');
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'เลือกไฟล์ Excel (.xlsx) เพื่อนำเข้าข้อมูล',
+      properties: ['openFile'],
+      filters: [{ name: 'Excel Workbook', extensions: ['xlsx'] }],
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      throw new Error('ยกเลิกการนำเข้าไฟล์ Excel');
+    }
+    return excelImportSvc.importSchoolDataFromExcel(result.filePaths[0], targetTerm);
+  });
 
   // Timetable
   handleIpc('timetable:list', (filters) => service.getTimetable(filters || {}));
@@ -234,6 +282,23 @@ function registerIpcHandlers(): void {
       throw new Error('ยกเลิกการส่งออก PDF');
     }
     return bulkExport.exportBulkTeachersPdf(result.filePath, options, (progress) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('bulkExport:progress', progress);
+      }
+    });
+  });
+
+  handleIpc('bulkExport:exportClassroomsPdf', async (options) => {
+    if (!mainWindow) throw new Error('Window not ready');
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'บันทึกตารางเรียนห้องเรียนรวม (PDF)',
+      defaultPath: `Classroom-Timetables-Bulk-${new Date().toISOString().slice(0, 10)}.pdf`,
+      filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+    });
+    if (result.canceled || !result.filePath) {
+      throw new Error('ยกเลิกการส่งออก PDF ห้องเรียน');
+    }
+    return bulkExport.exportBulkClassroomsPdf(result.filePath, options, (progress) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('bulkExport:progress', progress);
       }

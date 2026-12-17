@@ -554,15 +554,28 @@ export function TimetableModule({
 
       // 2. Dropped from Subject Library -> Add 1..N consecutive periods atomically
       if (dragged.source === 'library') {
-        const slotsToFill = getConsecutiveSlots(targetSlotId, dragged.spanCount);
-        if (slotsToFill.length < dragged.spanCount) {
-          throw new Error(`ไม่สามารถวาง ${dragged.spanCount} คาบต่อเนื่องได้ เนื่องจากคาบที่เหลือในวันนี้ไม่เพียงพอ`);
-        }
-
         const teacherId = resolveTeacherForSubject(dragged.subject, dragged.assignedTeacherId);
         const classroomId = Number(effectiveClassroomId || classrooms[0]?.id || 0);
         if (!teacherId || !classroomId) {
           throw new Error('กรุณาเพิ่มข้อมูลครูผู้สอนและห้องเรียนก่อนจัดตาราง');
+        }
+
+        // Prevent exceeding subject's required periods per week for this classroom
+        const requiredPeriods = Math.max(1, dragged.subject.periodsPerWeek);
+        const alreadyScheduled = entries.filter(
+          (e) => e.classroomId === classroomId && e.subjectId === dragged.subject.id
+        ).length;
+        const remainingAllowed = Math.max(0, requiredPeriods - alreadyScheduled);
+        if (remainingAllowed <= 0) {
+          throw new Error(
+            `วิชา ${dragged.subject.name} จัดครบ ${requiredPeriods} คาบ/สัปดาห์แล้ว ไม่สามารถวางเกินได้`
+          );
+        }
+
+        const effectiveSpan = Math.min(dragged.spanCount, remainingAllowed);
+        const slotsToFill = getConsecutiveSlots(targetSlotId, effectiveSpan);
+        if (slotsToFill.length < effectiveSpan) {
+          throw new Error(`ไม่สามารถวาง ${effectiveSpan} คาบต่อเนื่องได้ เนื่องจากคาบที่เหลือในวันนี้ไม่เพียงพอ`);
         }
 
         const payloads: EntryPayload[] = slotsToFill.map((s) => ({
@@ -597,6 +610,16 @@ export function TimetableModule({
       const isCopying = copyMode || ctrlPressedRef.current;
 
       if (isCopying) {
+        const srcSub = subjects.find((s) => s.id === src.subjectId);
+        if (srcSub) {
+          const req = Math.max(1, srcSub.periodsPerWeek);
+          const already = entries.filter(
+            (e) => e.classroomId === src.classroomId && e.subjectId === src.subjectId
+          ).length;
+          if (already >= req) {
+            throw new Error(`วิชา ${srcSub.name} จัดครบ ${req} คาบ/สัปดาห์แล้ว ไม่สามารถคัดลอกเพิ่มได้`);
+          }
+        }
         const payload: EntryPayload = {
           academicYearId: src.academicYearId,
           semesterId: src.semesterId,
@@ -832,6 +855,43 @@ export function TimetableModule({
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'บันทึกภาพ PNG ไม่สำเร็จ';
       if (!msg.includes('ยกเลิก')) onNotify(msg, 'error');
+    }
+  }
+
+  async function handleClearCurrentTimetable() {
+    if (filteredEntries.length === 0) {
+      onNotify('ไม่มีคาบสอนในตารางปัจจุบันให้เคลียร์', 'error');
+      return;
+    }
+
+    const unlocked = filteredEntries.filter((e) => !e.isLocked);
+    const lockedCount = filteredEntries.length - unlocked.length;
+    const targets = unlocked.length > 0 ? unlocked : filteredEntries;
+
+    const scopeText =
+      viewMode === 'classroom'
+        ? currentTitle
+        : viewMode === 'teacher'
+          ? currentTitle
+          : 'ตารางสอนทั้งโรงเรียนในภาคเรียนนี้';
+
+    const msg =
+      unlocked.length > 0 && lockedCount > 0
+        ? `ยืนยันการเคลียร์ ${scopeText}?\n\nจะลบคาบที่ไม่ได้ล็อก ${unlocked.length} คาบ (และเก็บคาบที่ล็อกไว้ ${lockedCount} คาบ)`
+        : `ยืนยันการเคลียร์ ${scopeText} ทั้งหมด ${targets.length} คาบ?\n(สามารถกดยกเลิกหรือจัดใหม่ได้)`;
+
+    if (!window.confirm(msg)) return;
+
+    setSaveState('saving');
+    try {
+      await unwrap(getElectronAPI().deleteTimetableEntriesBatch(targets.map((e) => e.id)));
+      clearConflictHighlights();
+      await onRefresh();
+      markSaved();
+      onNotify(`เคลียร์ตารางเรียนเรียบร้อยแล้ว (${targets.length} คาบ)`, 'success');
+    } catch (err) {
+      setSaveState('idle');
+      onNotify(err instanceof Error ? err.message : 'เคลียร์ตารางเรียนไม่สำเร็จ', 'error');
     }
   }
 
@@ -1093,6 +1153,18 @@ export function TimetableModule({
                   <X className="h-3.5 w-3.5" />
                 </Button>
               )}
+
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 rounded-xl border-rose-200 px-2.5 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                onClick={handleClearCurrentTimetable}
+                disabled={filteredEntries.length === 0}
+                title="เคลียร์คาบสอนในตารางที่กำลังแสดงอยู่"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">เคลียร์ตาราง</span>
+              </Button>
 
               <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50/60 p-0.5">
                 <Button

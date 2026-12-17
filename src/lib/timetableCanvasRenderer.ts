@@ -614,3 +614,79 @@ export async function renderClassroomTimetableCanvas(params: {
     fontFamily,
   });
 }
+
+/**
+ * Renders 1 or multiple classrooms into ONE single combined PNG image (stacked vertically).
+ */
+export async function renderCombinedClassroomsTimetableCanvas(params: {
+  classrooms: Classroom[];
+  entries: TimetableEntry[];
+  timeSlots: TimeSlot[];
+  settings: AppSettings;
+  activeYear?: AcademicYear;
+  activeSemester?: Semester;
+  width: number;
+  height: number;
+  fontFamily: 'Sarabun' | 'Kanit';
+  onPageProgress?: (current: number, total: number, classroomName: string) => void;
+}): Promise<HTMLCanvasElement> {
+  const { classrooms, width, height, onPageProgress } = params;
+  if (classrooms.length === 0) throw new Error('ไม่มีห้องเรียนที่เลือกสำหรับสร้างภาพ PNG');
+
+  if (classrooms.length === 1) {
+    const c = classrooms[0];
+    onPageProgress?.(1, 1, c.name);
+    return renderClassroomTimetableCanvas({
+      classroom: c,
+      entries: params.entries,
+      timeSlots: params.timeSlots,
+      settings: params.settings,
+      activeYear: params.activeYear,
+      activeSemester: params.activeSemester,
+      width,
+      height,
+      fontFamily: params.fontFamily,
+    });
+  }
+
+  const MAX_TOTAL_HEIGHT = 15000;
+  const gap = 16;
+  const rawTotalH = classrooms.length * height + (classrooms.length - 1) * gap;
+  const fitRatio = rawTotalH > MAX_TOTAL_HEIGHT ? MAX_TOTAL_HEIGHT / rawTotalH : 1;
+  const pageW = Math.max(960, Math.round(width * fitRatio));
+  const pageH = Math.max(540, Math.round(height * fitRatio));
+  const scaledGap = Math.max(8, Math.round(gap * fitRatio));
+  const totalH = classrooms.length * pageH + (classrooms.length - 1) * scaledGap;
+
+  const combined = document.createElement('canvas');
+  combined.width = pageW;
+  combined.height = totalH;
+  const outCtx = combined.getContext('2d');
+  if (!outCtx) throw new Error('ไม่สามารถสร้าง Combined Canvas Context ได้');
+
+  outCtx.fillStyle = '#e2e8f0';
+  outCtx.fillRect(0, 0, pageW, totalH);
+
+  for (let i = 0; i < classrooms.length; i++) {
+    const c = classrooms[i];
+    onPageProgress?.(i + 1, classrooms.length, `ห้อง ${c.name}`);
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+
+    const pageCanvas = await renderClassroomTimetableCanvas({
+      classroom: c,
+      entries: params.entries,
+      timeSlots: params.timeSlots,
+      settings: params.settings,
+      activeYear: params.activeYear,
+      activeSemester: params.activeSemester,
+      width: pageW,
+      height: pageH,
+      fontFamily: params.fontFamily,
+    });
+    outCtx.drawImage(pageCanvas, 0, i * (pageH + scaledGap));
+    pageCanvas.width = 1;
+    pageCanvas.height = 1;
+  }
+
+  return combined;
+}

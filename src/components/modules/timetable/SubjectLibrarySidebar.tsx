@@ -41,23 +41,25 @@ function DraggableLibraryCard({
   isFocused,
   onToggleFocus,
 }: DraggableLibraryCardProps) {
+  const required = Math.max(1, subject.periodsPerWeek);
+  const remaining = Math.max(0, required - scheduledCount);
+  const percent = Math.min(100, Math.round((scheduledCount / required) * 100));
+  const isComplete = scheduledCount >= required;
+  const isOver = scheduledCount > required;
+  const effectiveSpan = Math.min(spanCount, Math.max(1, remaining));
+
   const dragData: LibraryDragData = {
     source: 'library',
     subject,
-    spanCount,
+    spanCount: effectiveSpan,
     assignedTeacherId,
   };
 
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: `library-subject-${subject.id}`,
     data: dragData,
+    disabled: isComplete,
   });
-
-  const required = Math.max(1, subject.periodsPerWeek);
-  const remaining = Math.max(0, required - scheduledCount);
-  const percent = Math.min(100, Math.round((scheduledCount / required) * 100));
-  const isComplete = scheduledCount >= required;
-  const isOver = scheduledCount > required;
 
   const style = transform
     ? { transform: CSS.Translate.toString(transform) }
@@ -67,15 +69,22 @@ function DraggableLibraryCard({
     <div
       ref={setNodeRef}
       style={style}
-      {...listeners}
-      {...attributes}
+      {...(isComplete ? {} : listeners)}
+      {...(isComplete ? {} : attributes)}
       onClick={() => onToggleFocus(subject.id)}
-      className={`group relative cursor-grab rounded-xl border p-2.5 transition-all select-none active:cursor-grabbing ${
-        isDragging
-          ? 'opacity-40 shadow-none'
-          : isFocused
-            ? 'border-blue-500 bg-blue-50/50 shadow-xs ring-1 ring-blue-400'
-            : 'border-slate-200/80 bg-white hover:border-slate-300 hover:shadow-xs'
+      title={
+        isComplete
+          ? `วิชา ${subject.name} จัดครบ ${required} คาบแล้ว ไม่สามารถลากวางเพิ่มได้`
+          : `ลากเพื่อวาง ${effectiveSpan} คาบ (เหลือ ${remaining} คาบ)`
+      }
+      className={`group relative rounded-xl border p-2.5 transition-all select-none ${
+        isComplete
+          ? 'cursor-not-allowed border-emerald-200 bg-emerald-50/40 opacity-65'
+          : isDragging
+            ? 'cursor-grabbing opacity-40 shadow-none'
+            : isFocused
+              ? 'cursor-grab border-blue-500 bg-blue-50/50 shadow-xs ring-1 ring-blue-400 active:cursor-grabbing'
+              : 'cursor-grab border-slate-200/80 bg-white hover:border-slate-300 hover:shadow-xs active:cursor-grabbing'
       }`}
     >
       <div className="flex items-start gap-2">
@@ -158,6 +167,7 @@ export function SubjectLibrarySidebar({
 }: SubjectLibrarySidebarProps) {
   const [search, setSearch] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('ALL');
+  const [hideCompleted, setHideCompleted] = useState(true);
 
   const departments = useMemo(() => {
     const set = new Set<string>();
@@ -175,10 +185,18 @@ export function SubjectLibrarySidebar({
     return map;
   }, [entriesForActiveView]);
 
+  const completedCount = useMemo(
+    () => subjects.filter((s) => (scheduledCountBySubject.get(s.id) || 0) >= Math.max(1, s.periodsPerWeek)).length,
+    [subjects, scheduledCountBySubject]
+  );
+
   const filteredSubjects = useMemo(() => {
     const q = search.trim().toLowerCase();
     return subjects.filter((s) => {
       if (departmentFilter !== 'ALL' && s.department !== departmentFilter) return false;
+      const count = scheduledCountBySubject.get(s.id) || 0;
+      const required = Math.max(1, s.periodsPerWeek);
+      if (hideCompleted && count >= required) return false;
       if (!q) return true;
       return (
         s.name.toLowerCase().includes(q) ||
@@ -186,7 +204,7 @@ export function SubjectLibrarySidebar({
         s.shortName.toLowerCase().includes(q)
       );
     });
-  }, [subjects, search, departmentFilter]);
+  }, [subjects, search, departmentFilter, hideCompleted, scheduledCountBySubject]);
 
   const totalRequired = subjects.reduce((acc, s) => acc + Math.max(1, s.periodsPerWeek), 0);
   const totalScheduled = subjects.reduce(
@@ -286,6 +304,21 @@ export function SubjectLibrarySidebar({
             </Select>
           </div>
         )}
+        {/* Hide completed subjects toggle */}
+        <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600">
+          <span className="flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={hideCompleted}
+              onChange={(e) => setHideCompleted(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-slate-300 accent-blue-600"
+            />
+            ซ่อนวิชาที่จัดครบแล้ว
+          </span>
+          <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+            ครบ {completedCount}/{subjects.length}
+          </span>
+        </label>
       </div>
 
       {/* Scrollable Draggable Subject List */}
@@ -306,7 +339,11 @@ export function SubjectLibrarySidebar({
           />
         ))}
         {filteredSubjects.length === 0 && (
-          <p className="py-8 text-center text-xs text-slate-400">ไม่พบรายวิชาที่ค้นหา</p>
+          <p className="py-8 text-center text-xs text-slate-400">
+            {hideCompleted && completedCount === subjects.length && subjects.length > 0
+              ? 'จัดครบทุกรายวิชาแล้ว!'
+              : 'ไม่พบรายวิชาที่ค้นหา'}
+          </p>
         )}
       </div>
     </aside>

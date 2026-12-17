@@ -943,3 +943,131 @@ export function importAssignmentsFromTimetable(academicYearId: number, semesterI
     return { imported };
   });
 }
+
+// ==================== CLONE TERM (CROSS-SEMESTER / CROSS-YEAR) ====================
+export function cloneTermData(payload: {
+  sourceAcademicYearId: number;
+  sourceSemesterId: number;
+  targetAcademicYearId: number;
+  targetSemesterId: number;
+  includeAssignments?: boolean;
+  includeTimetable?: boolean;
+  overwriteTarget?: boolean;
+}) {
+  const parsed = z
+    .object({
+      sourceAcademicYearId: z.coerce.number().int().positive(),
+      sourceSemesterId: z.coerce.number().int().positive(),
+      targetAcademicYearId: z.coerce.number().int().positive(),
+      targetSemesterId: z.coerce.number().int().positive(),
+      includeAssignments: z.boolean().optional().default(true),
+      includeTimetable: z.boolean().optional().default(true),
+      overwriteTarget: z.boolean().optional().default(true),
+    })
+    .parse(payload);
+
+  if (
+    parsed.sourceAcademicYearId === parsed.targetAcademicYearId &&
+    parsed.sourceSemesterId === parsed.targetSemesterId
+  ) {
+    throw new Error('ภาคเรียนต้นทางและภาคเรียนปลายทางต้องไม่ซ้ำกัน');
+  }
+
+  return runInSqliteTransaction(() => {
+    const db = getDb();
+    const now = new Date().toISOString();
+    let copiedAssignments = 0;
+    let copiedTimetable = 0;
+
+    if (parsed.includeAssignments) {
+      const srcAssignments = db
+        .select()
+        .from(teachingAssignments)
+        .where(
+          and(
+            eq(teachingAssignments.academicYearId, parsed.sourceAcademicYearId),
+            eq(teachingAssignments.semesterId, parsed.sourceSemesterId)
+          )
+        )
+        .all();
+
+      if (parsed.overwriteTarget) {
+        db.delete(teachingAssignments)
+          .where(
+            and(
+              eq(teachingAssignments.academicYearId, parsed.targetAcademicYearId),
+              eq(teachingAssignments.semesterId, parsed.targetSemesterId)
+            )
+          )
+          .run();
+      }
+
+      for (const a of srcAssignments) {
+        db.insert(teachingAssignments)
+          .values({
+            academicYearId: parsed.targetAcademicYearId,
+            semesterId: parsed.targetSemesterId,
+            teacherId: a.teacherId,
+            subjectId: a.subjectId,
+            classroomId: a.classroomId,
+            studentGroup: a.studentGroup,
+            periodsPerWeek: a.periodsPerWeek,
+            periodsPerSession: a.periodsPerSession,
+            createdAt: now,
+          })
+          .run();
+        copiedAssignments += 1;
+      }
+    }
+
+    if (parsed.includeTimetable) {
+      const srcEntries = db
+        .select()
+        .from(timetableEntries)
+        .where(
+          and(
+            eq(timetableEntries.academicYearId, parsed.sourceAcademicYearId),
+            eq(timetableEntries.semesterId, parsed.sourceSemesterId)
+          )
+        )
+        .all();
+
+      if (parsed.overwriteTarget) {
+        db.delete(timetableEntries)
+          .where(
+            and(
+              eq(timetableEntries.academicYearId, parsed.targetAcademicYearId),
+              eq(timetableEntries.semesterId, parsed.targetSemesterId)
+            )
+          )
+          .run();
+      }
+
+      for (const e of srcEntries) {
+        db.insert(timetableEntries)
+          .values({
+            academicYearId: parsed.targetAcademicYearId,
+            semesterId: parsed.targetSemesterId,
+            dayOfWeek: e.dayOfWeek,
+            timeSlotId: e.timeSlotId,
+            teacherId: e.teacherId,
+            subjectId: e.subjectId,
+            classroomId: e.classroomId,
+            studentGroup: e.studentGroup,
+            roomOverride: e.roomOverride,
+            notes: e.notes,
+            isLocked: e.isLocked,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .run();
+        copiedTimetable += 1;
+      }
+    }
+
+    return {
+      copiedAssignments,
+      copiedTimetable,
+    };
+  });
+}

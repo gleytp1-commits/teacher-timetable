@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Plus, CheckCircle2, Trash2 } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Plus, CheckCircle2, Trash2, Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
 import { getElectronAPI, unwrap } from '@/lib/api';
@@ -28,6 +29,76 @@ export function AcademicYearsModule({
   const [newYear, setNewYear] = useState('2570');
   const [setAsActive, setSetAsActive] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  // Clone Term state
+  const termOptions = useMemo(() => {
+    const yearMap = new Map(academicYears.map((y) => [y.id, y.year]));
+    return semesters.map((s) => ({
+      key: `${s.academicYearId}:${s.id}`,
+      academicYearId: s.academicYearId,
+      semesterId: s.id,
+      label: `ปีการศึกษา ${yearMap.get(s.academicYearId) || s.academicYearId} • ${s.name}`,
+    }));
+  }, [academicYears, semesters]);
+
+  const [sourceTermKey, setSourceTermKey] = useState<string>('');
+  const [targetTermKey, setTargetTermKey] = useState<string>('');
+  const [cloneAssignments, setCloneAssignments] = useState(true);
+  const [cloneTimetable, setCloneTimetable] = useState(true);
+  const [overwriteTarget, setOverwriteTarget] = useState(true);
+  const [cloning, setCloning] = useState(false);
+
+  const effectiveSource = sourceTermKey || termOptions[0]?.key || '';
+  const effectiveTarget = targetTermKey || termOptions[1]?.key || termOptions[0]?.key || '';
+
+  async function handleCloneTerm() {
+    if (!effectiveSource || !effectiveTarget) return;
+    if (effectiveSource === effectiveTarget) {
+      onNotify('กรุณาเลือกภาคเรียนต้นทางและภาคเรียนปลายทางที่แตกต่างกัน', 'error');
+      return;
+    }
+    if (!cloneAssignments && !cloneTimetable) {
+      onNotify('กรุณาเลือกอย่างน้อย 1 รายการที่จะคัดลอก', 'error');
+      return;
+    }
+    const srcLabel = termOptions.find((t) => t.key === effectiveSource)?.label || '';
+    const dstLabel = termOptions.find((t) => t.key === effectiveTarget)?.label || '';
+    if (
+      !window.confirm(
+        `ยืนยันการคัดลอกข้อมูลจาก:\n${srcLabel}\nไปยัง:\n${dstLabel}${
+          overwriteTarget ? '\n\n(ข้อมูลเดิมในภาคเรียนปลายทางจะถูกแทนที่)' : ''
+        }`
+      )
+    ) {
+      return;
+    }
+
+    const [srcYearId, srcSemId] = effectiveSource.split(':').map(Number);
+    const [dstYearId, dstSemId] = effectiveTarget.split(':').map(Number);
+    setCloning(true);
+    try {
+      const res = await unwrap(
+        getElectronAPI().cloneTermData({
+          sourceAcademicYearId: srcYearId,
+          sourceSemesterId: srcSemId,
+          targetAcademicYearId: dstYearId,
+          targetSemesterId: dstSemId,
+          includeAssignments: cloneAssignments,
+          includeTimetable: cloneTimetable,
+          overwriteTarget,
+        })
+      );
+      await onRefresh();
+      onNotify(
+        `คัดลอกข้อมูลข้ามภาคเรียนสำเร็จ (มอบหมายการสอน ${res.copiedAssignments} รายการ, ตารางสอน ${res.copiedTimetable} คาบ)`,
+        'success'
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'คัดลอกข้อมูลไม่สำเร็จ', 'error');
+    } finally {
+      setCloning(false);
+    }
+  }
 
   async function handleCreateYear(e: React.FormEvent) {
     e.preventDefault();
@@ -142,6 +213,82 @@ export function AcademicYearsModule({
           })}
         </CardContent>
       </Card>
+
+      {/* Clone Term Card */}
+      {termOptions.length >= 2 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Copy className="h-4 w-4 text-blue-600" />
+              คัดลอกข้อมูลข้ามภาคเรียน / ปีการศึกษา (Clone Term)
+            </CardTitle>
+            <CardDescription>
+              คัดลอกรายการมอบหมายการสอนหรือตารางสอนจากภาคเรียนเดิมไปยังภาคเรียนใหม่ในคลิกเดียว
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div>
+                <Label className="mb-1 block text-xs">ภาคเรียนต้นทาง (Copy From)</Label>
+                <Select value={effectiveSource} onChange={(e) => setSourceTermKey(e.target.value)}>
+                  {termOptions.map((opt) => (
+                    <option key={opt.key} value={opt.key}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label className="mb-1 block text-xs">ภาคเรียนปลายทาง (Copy To)</Label>
+                <Select value={effectiveTarget} onChange={(e) => setTargetTermKey(e.target.value)}>
+                  {termOptions.map((opt) => (
+                    <option key={opt.key} value={opt.key}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 text-xs">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={cloneAssignments}
+                  onChange={(e) => setCloneAssignments(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-blue-600"
+                />
+                คัดลอกรายการมอบหมายการสอน (Teaching Assignments)
+              </label>
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={cloneTimetable}
+                  onChange={(e) => setCloneTimetable(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-blue-600"
+                />
+                คัดลอกตารางสอนทั้งหมด (Timetable Entries)
+              </label>
+              <label className="flex items-center gap-2 text-amber-800">
+                <input
+                  type="checkbox"
+                  checked={overwriteTarget}
+                  onChange={(e) => setOverwriteTarget(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-amber-600"
+                />
+                แทนที่ข้อมูลเดิมในภาคเรียนปลายทาง
+              </label>
+            </div>
+
+            <div className="flex justify-end">
+              <Button onClick={handleCloneTerm} disabled={cloning} className="bg-blue-600 hover:bg-blue-700">
+                <Copy className="h-4 w-4" />
+                {cloning ? 'กำลังคัดลอก...' : 'คัดลอกข้อมูลข้ามภาคเรียน'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen} title="เพิ่มปีการศึกษาใหม่">
         <form onSubmit={handleCreateYear} className="space-y-4">

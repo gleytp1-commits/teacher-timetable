@@ -132,3 +132,33 @@ export const settings = sqliteTable('settings', {
   value: text('value').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
+
+export const substitutions = sqliteTable('substitutions', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  academicYearId: integer('academic_year_id')
+    .notNull()
+    .references(() => academicYears.id, { onDelete: 'cascade' }),
+  semesterId: integer('semester_id')
+    .notNull()
+    .references(() => semesters.id, { onDelete: 'cascade' }),
+  dateIso: text('date_iso').notNull(), // YYYY-MM-DD
+  dayOfWeek: integer('day_of_week').notNull(),
+  timeSlotId: integer('time_slot_id')
+    .notNull()
+    .references(() => timeSlots.id, { onDelete: 'cascade' }),
+  absentTeacherId: integer('absent_teacher_id')
+    .notNull()
+    .references(() => teachers.id, { onDelete: 'cascade' }),
+  substituteTeacherId: integer('substitute_teacher_id')
+    .notNull()
+    .references(() => teachers.id, { onDelete: 'cascade' }),
+  subjectId: integer('subject_id')
+    .notNull()
+    .references(() => subjects.id, { onDelete: 'cascade' }),
+  classroomId: integer('classroom_id')
+    .notNull()
+    .references(() => classrooms.id, { onDelete: 'cascade' }),
+  reason: text('reason').notNull().default(''),
+  notes: text('notes').notNull().default(''),
+  createdAt: text('created_at').notNull(),
+});

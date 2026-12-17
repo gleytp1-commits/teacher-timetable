@@ -68,13 +68,42 @@ export interface AboutProgramInfo {
 
 const LOCAL_CHANGELOG: ChangelogEntry[] = [
   {
-    version: '1.0.5',
-    build: 105,
+    version: '1.0.8',
+    build: 108,
     release_date: '2026-12-17',
     changes: [
-      'เพิ่มระบบ Auto Update แบบ In-place (ตรวจสอบ SHA-256, Pause/Resume, Rollback อัตโนมัติ)',
+      'เพิ่มระบบจัดครูสอนแทน (Substitute Teacher) ค้นหาครูว่างอัตโนมัติพร้อมส่งออกใบแจ้งสอนแทน PDF',
+      'เพิ่มระบบนำเข้าข้อมูลทั้งโรงเรียนจากไฟล์ Excel (.xlsx) พร้อมไฟล์ Template 4 ชีต',
+      'เพิ่มโหมดส่งออกตารางเรียนรวมทุกห้องเรียน (Bulk Export Classrooms PDF / PNG / ZIP)',
+      'เพิ่มระบบคัดลอกข้อมูลข้ามภาคเรียน / ปีการศึกษา (Clone Term)',
+      'เพิ่มปุ่มเคลียร์ตารางเรียน และซ่อน/ล็อกรายวิชาที่จัดครบชั่วโมงแล้วไม่ให้ลากวางเกิน',
+    ],
+  },
+  {
+    version: '1.0.7',
+    build: 107,
+    release_date: '2026-12-17',
+    changes: [
+      'รองรับการส่งออกภาพ PNG ทั้งแบบ 1 รูป (เดี่ยวหรือรวมทุกคน) และแบบหลายรูปแยกไฟล์/ZIP',
+      'เพิ่มปุ่มบันทึกตารางสอนเป็นภาพ PNG 1 คลิกบนหน้าตารางสอนหลัก',
+    ],
+  },
+  {
+    version: '1.0.6',
+    build: 106,
+    release_date: '2026-12-17',
+    changes: [
+      'เพิ่มระบบ Auto Update แบบ In-place (HTTPS, ตรวจสอบ SHA-256 & Digital Signature, Pause/Resume, Rollback อัตโนมัติ)',
       'เพิ่มระบบ Factory Reset 3 รูปแบบ (Reset Settings, Reset Application, Full Reset) พร้อมสำรองข้อมูลก่อนรีเซ็ต',
-      'เพิ่มระบบจัดตารางเรียนอัตโนมัติ (Google OR-Tools CP-SAT Offline 100%)',
+      'เพิ่มหน้า About Program & View Changelog และแยกไฟล์ตั้งค่าออกจากฐานข้อมูล',
+    ],
+  },
+  {
+    version: '1.0.5',
+    build: 105,
+    release_date: '2026-12-15',
+    changes: [
+      'เพิ่มระบบจัดตารางเรียนอัตโนมัติ (Google OR-Tools CP-SAT Offline 100%) พร้อมล็อกคาบและสร้าง 3 รูปแบบ',
       'เพิ่มระบบส่งออกตารางสอนครูหลายคนพร้อมกัน (Bulk Export PDF, PNG และ ZIP)',
       'เพิ่มระบบอัปโหลดโลโก้โรงเรียน และปรับตารางสอนให้พอดีหน้าจอโดยไม่มีแถบเลื่อน',
     ],
