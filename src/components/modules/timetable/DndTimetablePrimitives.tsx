@@ -54,10 +54,15 @@ export function DraggableEntryCard({
   });
 
   const accentColor = isConflictEntry ? '#dc2626' : entry.subjectColor || '#2563eb';
-  const roomLabel = entry.roomOverride || entry.roomNumber;
+  const roomLabel = entry.roomOverride?.trim() || '';
   const style: React.CSSProperties = {
     ...(transform ? { transform: CSS.Translate.toString(transform) } : {}),
-    ...(isConflictEntry ? {} : { backgroundColor: `${accentColor}0E` }),
+    ...(isConflictEntry
+      ? {}
+      : {
+          backgroundColor: `${accentColor}10`,
+          borderColor: `${accentColor}33`,
+        }),
   };
 
   return (
@@ -73,85 +78,79 @@ export function DraggableEntryCard({
       title={
         copyMode
           ? 'โหมดคัดลอก: ลากไปวางอีกช่องเพื่อทำสำเนา'
-          : 'คลิกเพื่อแก้ไข • ลากเพื่อย้าย/สลับคาบ • ลากลงถังขยะเพื่อลบ'
+          : `${entry.subjectName} • ${entry.teacherName || ''} (คลิกเพื่อแก้ไข • ลากเพื่อย้าย/สลับคาบ)`
       }
-      className={`group/card relative flex h-full min-h-[70px] cursor-grab gap-1.5 overflow-hidden rounded-lg border p-1.5 text-left transition-all duration-150 select-none active:cursor-grabbing ${
+      className={`group/card relative flex h-full min-h-[70px] cursor-grab items-stretch gap-2 overflow-hidden rounded-xl border px-2.5 py-2 text-left transition-all duration-150 select-none active:cursor-grabbing ${
         isDragging
           ? 'opacity-35 shadow-none'
           : isConflictEntry
-            ? 'border-red-300 bg-red-50/80 ring-1 ring-red-400'
+            ? 'border-red-300 bg-red-50/90 ring-1 ring-red-400'
             : isSpotlit
               ? 'scale-[1.01] border-blue-400 shadow-md ring-2 ring-blue-300/60'
-              : 'border-slate-200/75 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md'
+              : 'shadow-2xs hover:-translate-y-0.5 hover:shadow-md'
       } ${isDimmed ? 'opacity-25' : 'opacity-100'}`}
     >
-      {/* Left accent bar */}
-      <div className="w-1 shrink-0 rounded-full" style={{ backgroundColor: accentColor }} />
+      {/* Left accent pill */}
+      <div
+        className="w-1.5 shrink-0 rounded-full"
+        style={{ backgroundColor: accentColor }}
+      />
 
-      <div className="flex min-w-0 flex-1 flex-col justify-between">
-        <div>
-          <div className="flex items-start justify-between gap-0.5">
-            <span className="line-clamp-1 text-[11px] font-bold leading-snug text-slate-900">
-              {entry.subjectShortName || entry.subjectName}
-            </span>
-            <div className="no-print flex shrink-0 items-center gap-0.5">
-              {isConflictEntry ? (
-                <AlertTriangle className="h-3.5 w-3.5 text-red-600" />
-              ) : (
-                <>
-                  {copyMode && <Copy className="h-3 w-3 text-blue-500" />}
-                  {onToggleLock && (
-                    <button
-                      type="button"
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleLock(entry);
-                      }}
-                      className={`rounded p-0.5 transition ${
-                        entry.isLocked
-                          ? 'bg-amber-100 text-amber-700 opacity-100 hover:bg-amber-200'
-                          : 'text-slate-400 opacity-0 hover:bg-amber-100 hover:text-amber-700 group-hover/card:opacity-100'
-                      }`}
-                      title={entry.isLocked ? 'คาบนี้ถูกล็อกไว้ (คลิกเพื่อปลดล็อก)' : 'ล็อกคาบนี้ไม่ให้ถูกเปลี่ยนเมื่อจัดตารางอัตโนมัติ'}
-                    >
-                      {entry.isLocked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onQuickDelete(entry);
-                    }}
-                    className="rounded p-0.5 text-slate-400 opacity-0 transition hover:bg-rose-100 hover:text-rose-600 group-hover/card:opacity-100"
-                    title="ลบคาบนี้"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                  <GripVertical className="h-3.5 w-3.5 text-slate-400 opacity-0 transition group-hover/card:opacity-80" />
-                </>
-              )}
-            </div>
-          </div>
-
-          {entry.subjectCode && (
-            <span
-              className="mt-0.5 inline-block font-mono text-[10px] font-semibold tracking-tight"
-              style={{ color: accentColor }}
+      {/* Floating top-right controls (appear cleanly on hover or when locked/conflict) */}
+      <div className="no-print absolute right-1.5 top-1.5 flex items-center gap-0.5">
+        {isConflictEntry ? (
+          <AlertTriangle className="h-3.5 w-3.5 text-red-600" />
+        ) : (
+          <>
+            {copyMode && <Copy className="h-3 w-3 text-blue-500" />}
+            {onToggleLock && (
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleLock(entry);
+                }}
+                className={`rounded-md p-0.5 transition ${
+                  entry.isLocked
+                    ? 'bg-amber-100/95 text-amber-700 opacity-100 shadow-2xs hover:bg-amber-200'
+                    : 'bg-white/80 text-slate-400 opacity-0 hover:bg-amber-100 hover:text-amber-700 group-hover/card:opacity-100'
+                }`}
+                title={entry.isLocked ? 'คาบนี้ถูกล็อกไว้ (คลิกเพื่อปลดล็อก)' : 'ล็อกคาบนี้ไม่ให้ถูกเปลี่ยนเมื่อจัดตารางอัตโนมัติ'}
+              >
+                {entry.isLocked ? <Lock className="h-3 w-3" /> : <Unlock className="h-3 w-3" />}
+              </button>
+            )}
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onQuickDelete(entry);
+              }}
+              className="rounded-md bg-white/80 p-0.5 text-slate-400 opacity-0 transition hover:bg-rose-100 hover:text-rose-600 group-hover/card:opacity-100"
+              title="ลบคาบนี้"
             >
-              {entry.subjectCode}
-            </span>
-          )}
+              <Trash2 className="h-3 w-3" />
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* Main Content */}
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
+        <div className="pr-4">
+          <p className="line-clamp-2 text-[12.5px] font-bold leading-tight text-slate-900">
+            {entry.subjectShortName || entry.subjectName}
+          </p>
         </div>
 
         {/* Bottom metadata */}
-        <div className="mt-1 flex items-center justify-between gap-1 text-[10px]">
+        <div className="flex items-center justify-between gap-1 text-[10.5px]">
           {viewMode === 'classroom' && (
             <>
-              <span className="flex min-w-0 items-center gap-1 font-medium text-slate-700">
-                <User className="h-3 w-3 shrink-0 text-slate-400" />
+              <span className="inline-flex min-w-0 items-center gap-1 rounded-md bg-white/80 px-1.5 py-0.5 font-medium text-slate-700">
+                <User className="h-2.5 w-2.5 shrink-0" style={{ color: accentColor }} />
                 <span className="truncate">{entry.teacherName}</span>
               </span>
               {roomLabel && (
@@ -164,7 +163,10 @@ export function DraggableEntryCard({
 
           {viewMode === 'teacher' && (
             <>
-              <span className="inline-flex items-center gap-1 rounded-md bg-white/95 px-1.5 py-0.5 text-[10.5px] font-bold text-blue-700 ring-1 ring-blue-200/70">
+              <span
+                className="inline-flex items-center gap-1 rounded-md bg-white/90 px-1.5 py-0.5 text-[10.5px] font-bold ring-1 ring-slate-200/60"
+                style={{ color: accentColor }}
+              >
                 <GraduationCap className="h-3 w-3 shrink-0" />
                 {entry.classroomName}
               </span>
@@ -178,17 +180,16 @@ export function DraggableEntryCard({
           )}
 
           {viewMode === 'all' && (
-            <div className="w-full space-y-0.5">
-              <div className="flex items-center justify-between gap-1">
-                <span className="rounded bg-white/95 px-1.5 py-0.2 text-[10px] font-bold text-blue-700 ring-1 ring-blue-200/70">
-                  {entry.classroomName}
-                </span>
-                {roomLabel && <span className="text-[10px] text-slate-500">ห้อง {roomLabel}</span>}
-              </div>
-              <div className="flex items-center gap-1 text-slate-700">
-                <User className="h-3 w-3 shrink-0 text-slate-400" />
-                <span className="truncate font-medium">{entry.teacherName}</span>
-              </div>
+            <div className="flex w-full items-center justify-between gap-1">
+              <span
+                className="shrink-0 rounded-md bg-white/95 px-1.5 py-0.5 text-[10px] font-bold ring-1 ring-slate-200/60"
+                style={{ color: accentColor }}
+              >
+                {entry.classroomName}
+              </span>
+              <span className="truncate text-[10px] font-medium text-slate-600">
+                {entry.teacherName}
+              </span>
             </div>
           )}
         </div>

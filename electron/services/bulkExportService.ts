@@ -542,9 +542,9 @@ export async function exportBulkTeachersPdf(
           const availW = Math.max(20, cardW - 9 * scale);
 
           // Subject Name (auto-wrapped up to 2 lines)
-          const subSize = Math.min(9 * scale, cardH * 0.26);
+          const subSize = Math.min(9.5 * scale, cardH * 0.28);
           const nameLines = wrapThaiText(entry.subjectName || entry.subjectShortName || '', fontBold, subSize, availW, 2);
-          let cursorY = cardTop - subSize - 3 * scale;
+          let cursorY = cardTop - subSize - 4 * scale;
           for (const line of nameLines) {
             if (cursorY > cardY + 2) {
               page.drawText(line, {
@@ -556,18 +556,6 @@ export async function exportBulkTeachersPdf(
               });
             }
             cursorY -= subSize + 1.5 * scale;
-          }
-
-          // Subject code
-          if (entry.subjectCode && cursorY > cardY + 9 * scale) {
-            const codeFit = fitTextToWidth(entry.subjectCode, fontRegular, 7 * scale, availW, 5.5);
-            page.drawText(codeFit.text, {
-              x: tx,
-              y: cursorY,
-              size: codeFit.size,
-              font: fontRegular,
-              color: rgb(subRgb.r, subRgb.g, subRgb.b),
-            });
           }
 
           // Classroom label at bottom of card
@@ -1001,9 +989,9 @@ export async function exportBulkClassroomsPdf(
 
           const tx = cardX + 6 * scale;
           const availW = Math.max(20, cardW - 9 * scale);
-          const subSize = Math.min(9 * scale, cardH * 0.26);
+          const subSize = Math.min(9.5 * scale, cardH * 0.28);
           const nameLines = wrapThaiText(entry.subjectName || entry.subjectShortName || '', fontBold, subSize, availW, 2);
-          let cursorY = cardTop - subSize - 3 * scale;
+          let cursorY = cardTop - subSize - 4 * scale;
           for (const line of nameLines) {
             if (cursorY > cardY + 2) {
               page.drawText(line, { x: tx, y: cursorY, size: subSize, font: fontBold, color: rgb(0.08, 0.12, 0.2) });
@@ -1011,12 +999,7 @@ export async function exportBulkClassroomsPdf(
             cursorY -= subSize + 1.5 * scale;
           }
 
-          if (entry.subjectCode && cursorY > cardY + 9 * scale) {
-            const codeFit = fitTextToWidth(entry.subjectCode, fontRegular, 7 * scale, availW, 5.5);
-            page.drawText(codeFit.text, { x: tx, y: cursorY, size: codeFit.size, font: fontRegular, color: rgb(subRgb.r, subRgb.g, subRgb.b) });
-          }
-
-          const teacherFit = fitTextToWidth(entry.teacherName || '', fontBold, 7.6 * scale, availW, 5.6);
+          const teacherFit = fitTextToWidth(entry.teacherName || '', fontBold, 7.8 * scale, availW, 5.8);
           page.drawText(teacherFit.text, { x: tx, y: cardY + 4 * scale, size: teacherFit.size, font: fontBold, color: rgb(0.24, 0.3, 0.4) });
         });
       }

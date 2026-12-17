@@ -194,10 +194,7 @@ export function UpdateModule({ status, appVersion, schoolLogo, onNotify }: Updat
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white px-3.5 py-2 text-xs text-slate-600">
             <span className="flex items-center gap-1.5">
               <Server className="h-3.5 w-3.5 text-blue-600" />
-              แหล่งอัปเดต:{' '}
-              <strong>
-                {about?.updateServerUrl ? `Custom HTTPS Server (${about.updateServerUrl})` : 'GitHub Releases (HTTPS)'}
-              </strong>
+              แหล่งอัปเดต: <strong>GitHub Releases (gleytp1-commits/teacher-timetable)</strong>
             </span>
             <span className="flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5 text-slate-400" />

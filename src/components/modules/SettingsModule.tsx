@@ -214,62 +214,6 @@ export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModule
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>การอัปเดตออนไลน์ (GitHub Releases)</CardTitle>
-          <CardDescription>กำหนดค่า Repository สำหรับระบบตรวจสอบอัปเดตอัตโนมัติ (electron-updater)</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={form.autoCheckUpdate}
-              onChange={(e) => setForm({ ...form, autoCheckUpdate: e.target.checked })}
-              className="h-4 w-4 rounded border-slate-300"
-            />
-            ตรวจสอบเวอร์ชันใหม่อัตโนมัติเมื่อเปิดโปรแกรม (เฉพาะเมื่อเชื่อมต่ออินเทอร์เน็ต)
-          </label>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <Label className="mb-1.5 block">GitHub Owner / Organization</Label>
-              <Input
-                value={form.githubOwner}
-                onChange={(e) => setForm({ ...form, githubOwner: e.target.value })}
-                placeholder="gleytp1-commits"
-              />
-            </div>
-            <div>
-              <Label className="mb-1.5 block">GitHub Repository Name</Label>
-              <Input
-                value={form.githubRepo}
-                onChange={(e) => setForm({ ...form, githubRepo: e.target.value })}
-                placeholder="teacher-timetable"
-              />
-            </div>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="sm:col-span-2">
-              <Label className="mb-1.5 block">Custom Update Server URL (HTTPS — ไม่บังคับ)</Label>
-              <Input
-                value={form.updateServerUrl || ''}
-                onChange={(e) => setForm({ ...form, updateServerUrl: e.target.value })}
-                placeholder="https://update.school.th/teacher-timetable (เว้นว่างเพื่อใช้ GitHub Releases)"
-              />
-            </div>
-            <div>
-              <Label className="mb-1.5 block">จำนวนไฟล์สำรองสูงสุดที่เก็บไว้</Label>
-              <Input
-                type="number"
-                min={1}
-                max={100}
-                value={form.maxBackups ?? 10}
-                onChange={(e) => setForm({ ...form, maxBackups: Number(e.target.value) })}
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
       <div className="flex justify-end">
         <Button type="submit" disabled={saving}>
           <Save className="h-4 w-4" />

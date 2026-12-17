@@ -404,25 +404,17 @@ export async function renderTeacherTimetableCanvas(
         ctx.textBaseline = 'top';
 
         // Subject Name (auto-scaled & wrapped so zero clipping)
-        const nameSize = Math.min(Math.round(20 * scale), Math.round(cardH * 0.25));
+        const nameSize = Math.min(Math.round(22 * scale), Math.round(cardH * 0.28));
         ctx.font = `700 ${nameSize}px "${fontFamily}", sans-serif`;
         ctx.fillStyle = '#0f172a';
         const lines = wrapThaiCanvasText(ctx, entry.subjectName || entry.subjectShortName || '', availW, 2);
-        let curY = cardY + Math.round(8 * scale);
+        let curY = cardY + Math.round(10 * scale);
         for (const line of lines) {
           ctx.fillText(line, tx, curY);
           curY += Math.round(nameSize * 1.2);
         }
 
-        // Subject Code
-        if (entry.subjectCode && curY + Math.round(24 * scale) < cardY + cardH) {
-          const codeFit = fitSingleLineText(ctx, entry.subjectCode, 400, fontFamily, Math.round(14 * scale), availW, Math.round(10 * scale));
-          ctx.font = `400 ${codeFit.size}px "${fontFamily}", sans-serif`;
-          ctx.fillStyle = subColor;
-          ctx.fillText(codeFit.text, tx, curY + Math.round(2 * scale));
-        }
-
-        // Classroom at bottom
+        // Classroom / Teacher at bottom
         const clsLabel = `ห้อง ${entry.classroomName || ''}${entry.studentGroup ? ` (${entry.studentGroup})` : ''}`.trim();
         const clsFit = fitSingleLineText(ctx, clsLabel, 700, fontFamily, Math.round(16 * scale), availW, Math.round(11 * scale));
         ctx.font = `700 ${clsFit.size}px "${fontFamily}", sans-serif`;

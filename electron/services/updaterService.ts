@@ -68,6 +68,15 @@ export interface AboutProgramInfo {
 
 const LOCAL_CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.0.9',
+    build: 109,
+    release_date: '2026-12-17',
+    changes: [
+      'ดีไซน์การ์ดรายวิชาในตารางสอนใหม่ให้สะอาดตา อ่านง่าย และนำรหัสวิชาออกทั้งบนหน้าจอ, PDF และ PNG',
+      'นำส่วนตั้งค่าอัปเดตออกและล็อกระบบให้อัปเดตจาก GitHub Releases หลักโดยตรงเท่านั้น',
+    ],
+  },
+  {
     version: '1.0.8',
     build: 108,
     release_date: '2026-12-17',
@@ -126,6 +135,9 @@ const LOCAL_CHANGELOG: ChangelogEntry[] = [
     ],
   },
 ];
+
+const LOCKED_GITHUB_OWNER = 'gleytp1-commits';
+const LOCKED_GITHUB_REPO = 'teacher-timetable';
 
 let currentStatus: UpdaterStatusPayload = {
   state: 'idle',
@@ -240,15 +252,13 @@ export function initAutoUpdater(win: BrowserWindow): void {
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowPrerelease = false;
 
+  // Always lock update feed strictly to official GitHub repository
   try {
-    const cfg = getAppSettings();
-    if (cfg.githubOwner && cfg.githubRepo) {
-      autoUpdater.setFeedURL({
-        provider: 'github',
-        owner: cfg.githubOwner,
-        repo: cfg.githubRepo,
-      });
-    }
+    autoUpdater.setFeedURL({
+      provider: 'github',
+      owner: LOCKED_GITHUB_OWNER,
+      repo: LOCKED_GITHUB_REPO,
+    });
   } catch {
     // Fallback to build-time app-update.yml
   }
@@ -322,80 +332,26 @@ export async function checkForUpdatesSafe(): Promise<UpdaterStatusPayload> {
     });
   }
 
-  const settings = getAppSettings();
-  const customServerUrl = (settings.updateServerUrl || '').trim();
-
-  // Mode 1: Custom HTTPS Update Server (version.json + changelog.json + manifest.json)
-  if (customServerUrl) {
-    try {
-      broadcastStatus({
-        state: 'checking',
-        source: 'custom-server',
-        message: 'กำลังตรวจสอบเวอร์ชันล่าสุดจาก Update Server (HTTPS)...',
-      });
-
-      const bundle = await fetchUpdateServerBundle(customServerUrl, !app.isPackaged);
-      latestServerMeta = bundle.versionInfo;
-      if (bundle.changelog.length > 0) {
-        cachedChangelog = bundle.changelog;
-      }
-
-      const cmp = compareSemver(bundle.versionInfo.version, app.getVersion());
-      if (cmp > 0) {
-        const logEntry = bundle.changelog.find((c) => c.version === bundle.versionInfo.version);
-        const notes =
-          bundle.versionInfo.changelog ||
-          (logEntry ? logEntry.changes.map((line) => `• ${line}`).join('\n') : 'ปรับปรุงประสิทธิภาพและเพิ่มฟีเจอร์ใหม่');
-
-        return broadcastStatus({
-          state: 'available',
-          source: 'custom-server',
-          availableVersion: bundle.versionInfo.version,
-          availableBuild: bundle.versionInfo.build,
-          releaseDate: bundle.versionInfo.release_date,
-          mandatory: Boolean(bundle.versionInfo.mandatory),
-          fileSizeBytes: bundle.versionInfo.size_bytes,
-          sha256: bundle.versionInfo.sha256,
-          releaseNotes: notes,
-          canPauseResume: true,
-          message: `พบเวอร์ชันใหม่ v${bundle.versionInfo.version} (Build ${bundle.versionInfo.build}) พร้อมอัปเดตแบบ In-place`,
-        });
-      }
-
-      return broadcastStatus({
-        state: 'not-available',
-        source: 'custom-server',
-        availableVersion: app.getVersion(),
-        message: `คุณกำลังใช้งานเวอร์ชันล่าสุดแล้ว (v${app.getVersion()})`,
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'ไม่สามารถเชื่อมต่อ Update Server ได้';
-      return broadcastStatus({ ...formatUpdaterError(msg), source: 'custom-server' });
-    }
-  }
-
-  // Mode 2: GitHub Releases via electron-updater
+  // Strictly update via official GitHub Releases (gleytp1-commits/teacher-timetable) only
   if (!app.isPackaged) {
     return broadcastStatus({
       state: 'not-available',
       source: 'github',
       availableVersion: app.getVersion(),
-      message: `โหมดพัฒนา (v${app.getVersion()}) — สามารถทดสอบอัปเดตได้ทันทีโดยระบุ HTTPS Update Server URL ในหน้าตั้งค่า หรือติดตั้งจาก Setup.exe`,
+      message: `โหมดพัฒนา (v${app.getVersion()}) — ระบบอัปเดตจาก GitHub (${LOCKED_GITHUB_OWNER}/${LOCKED_GITHUB_REPO}) จะทำงานเต็มรูปแบบเมื่อติดตั้งจาก Setup.exe`,
     });
   }
 
   try {
-    if (settings.githubOwner && settings.githubRepo) {
-      autoUpdater.setFeedURL({
-        provider: 'github',
-        owner: settings.githubOwner,
-        repo: settings.githubRepo,
-      });
-    }
+    autoUpdater.setFeedURL({
+      provider: 'github',
+      owner: LOCKED_GITHUB_OWNER,
+      repo: LOCKED_GITHUB_REPO,
+    });
     broadcastStatus({
       state: 'checking',
       source: 'github',
-      message: 'กำลังตรวจสอบเวอร์ชันใหม่จาก GitHub Releases...',
+      message: `กำลังตรวจสอบเวอร์ชันใหม่จาก GitHub (${LOCKED_GITHUB_OWNER}/${LOCKED_GITHUB_REPO})...`,
     });
     await autoUpdater.checkForUpdates();
     return currentStatus;
