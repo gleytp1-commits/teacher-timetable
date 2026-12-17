@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, shell, protocol, net } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, session } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { pathToFileURL } from 'url';
@@ -18,10 +18,17 @@ import { exportTimetableToExcel } from './services/excelService';
 import {
   initAutoUpdater,
   getUpdateStatus,
+  getAboutProgramInfo,
+  getChangelogHistory,
+  acknowledgeUpdateBanner,
   checkForUpdatesSafe,
   downloadUpdateSafe,
+  pauseUpdateDownload,
+  resumeUpdateDownload,
   installUpdateAndRestartSafe,
 } from './services/updaterService';
+import { initConfigStore } from './services/configService';
+import { performFactoryReset, type FactoryResetRequest } from './services/resetService';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -296,7 +303,8 @@ function registerIpcHandlers(): void {
       }
       return createDatabaseBackup(result.filePath, 'custom');
     }
-    return createDatabaseBackup(undefined, options?.reason || 'manual');
+    const cfg = service.getAppSettings();
+    return createDatabaseBackup(undefined, options?.reason || 'manual', cfg.maxBackups);
   });
 
   handleIpc('backup:restore', async (filePath?: string) => {
@@ -328,11 +336,25 @@ function registerIpcHandlers(): void {
     }
   });
 
-  // Auto Updater
+  // Auto Updater & Version Management
   handleIpc('updater:getStatus', () => getUpdateStatus());
+  handleIpc('updater:getAbout', () => getAboutProgramInfo());
+  handleIpc('updater:getChangelog', () => getChangelogHistory());
+  handleIpc('updater:acknowledgeBanner', () => acknowledgeUpdateBanner());
   handleIpc('updater:check', () => checkForUpdatesSafe());
   handleIpc('updater:download', () => downloadUpdateSafe());
+  handleIpc('updater:pause', () => pauseUpdateDownload());
+  handleIpc('updater:resume', () => resumeUpdateDownload());
   handleIpc('updater:install', () => installUpdateAndRestartSafe());
+
+  // Factory Reset (3 Modes + Auto Backup & Cache Clear)
+  handleIpc('system:factoryReset', (payload: FactoryResetRequest) =>
+    performFactoryReset(payload, {
+      clearSessionCache: async () => {
+        await session.defaultSession.clearCache();
+      },
+    })
+  );
 }
 
 async function createMainWindow(): Promise<void> {
@@ -404,6 +426,7 @@ if (!gotTheLock) {
 
   app.whenReady().then(async () => {
     try {
+      initConfigStore(app.getPath('userData'));
       await initDatabase(app.getPath('userData'));
       registerOfflineStaticProtocol();
       registerIpcHandlers();

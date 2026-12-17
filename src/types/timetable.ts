@@ -227,6 +227,8 @@ export interface AppSettings {
   autoCheckUpdate: boolean;
   githubOwner: string;
   githubRepo: string;
+  updateServerUrl?: string;
+  maxBackups?: number;
 }
 
 export interface BackupFileInfo {
@@ -263,18 +265,60 @@ export interface UpdateStatus {
     | 'available'
     | 'not-available'
     | 'downloading'
+    | 'paused'
+    | 'verifying'
     | 'downloaded'
     | 'error'
     | 'offline';
+  source?: 'github' | 'custom-server';
   currentVersion: string;
   availableVersion?: string;
+  availableBuild?: number;
   releaseNotes?: string;
   releaseDate?: string;
+  mandatory?: boolean;
+  fileSizeBytes?: number;
+  sha256?: string;
+  canPauseResume?: boolean;
   progressPercent?: number;
   bytesPerSecond?: number;
   transferred?: number;
   total?: number;
   message?: string;
+}
+
+export interface AboutProgramInfo {
+  appName: string;
+  currentVersion: string;
+  latestVersion: string;
+  buildNumber: number;
+  releaseDate: string;
+  lastUpdateAt: string;
+  lastUpdateVersion: string;
+  updateStatus: string;
+  updateServerUrl: string;
+  pendingUpdateSuccessVersion: string;
+  lastRollbackMessage: string;
+}
+
+export interface ChangelogEntry {
+  version: string;
+  build?: number;
+  release_date: string;
+  changes: string[];
+}
+
+export type FactoryResetMode = 'reset-settings' | 'reset-app' | 'full-reset';
+
+export interface FactoryResetResult {
+  mode: FactoryResetMode;
+  backupCreated?: {
+    fileName: string;
+    filePath: string;
+    sizeBytes: number;
+  };
+  clearedTempFiles: number;
+  message: string;
 }
 
 export type ConflictType = 'teacher' | 'classroom' | 'student_group';
@@ -548,12 +592,23 @@ export interface ElectronAPI {
   restoreBackup: (filePath?: string) => Promise<IpcResult<{ restoredFrom: string }>>;
   deleteBackup: (filePath: string) => Promise<IpcResult<void>>;
 
-  // Auto Updater
+  // Auto Updater & Version Management
   getUpdateStatus: () => Promise<IpcResult<UpdateStatus>>;
+  getAboutInfo: () => Promise<IpcResult<AboutProgramInfo>>;
+  getChangelog: () => Promise<IpcResult<ChangelogEntry[]>>;
+  acknowledgeUpdateBanner: () => Promise<IpcResult<void>>;
   checkForUpdates: () => Promise<IpcResult<UpdateStatus>>;
   downloadUpdate: () => Promise<IpcResult<void>>;
+  pauseUpdateDownload: () => Promise<IpcResult<{ paused: boolean }>>;
+  resumeUpdateDownload: () => Promise<IpcResult<void>>;
   installUpdateAndRestart: () => Promise<IpcResult<void>>;
   onUpdateStatus: (callback: (status: UpdateStatus) => void) => () => void;
+
+  // Factory Reset
+  performFactoryReset: (payload: {
+    mode: FactoryResetMode;
+    backupBeforeReset?: boolean;
+  }) => Promise<IpcResult<FactoryResetResult>>;
 }
 
 declare global {

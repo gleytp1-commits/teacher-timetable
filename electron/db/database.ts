@@ -11,6 +11,7 @@ let sqliteInstance: SqlJsDatabase | null = null;
 let drizzleInstance: AppDatabase | null = null;
 let currentDbPath = '';
 let currentBackupDir = '';
+let currentUserDataPath = '';
 
 export function getDbPath(): string {
   return currentDbPath;
@@ -18,6 +19,10 @@ export function getDbPath(): string {
 
 export function getBackupDir(): string {
   return currentBackupDir;
+}
+
+export function getUserDataPath(): string {
+  return currentUserDataPath;
 }
 
 export function getDb(): AppDatabase {
@@ -74,6 +79,7 @@ export function persistDatabase(): void {
 }
 
 export async function initDatabase(userDataPath: string): Promise<{ db: AppDatabase; dbPath: string }> {
+  currentUserDataPath = userDataPath;
   const dataDir = path.join(userDataPath, 'data');
   const backupDir = path.join(userDataPath, 'backups');
   fs.mkdirSync(dataDir, { recursive: true });
@@ -444,9 +450,40 @@ function seedInitialDataIfEmpty(): void {
   }
 }
 
+export function pruneOldBackups(maxBackups = 10): number {
+  const limit = Math.max(1, Math.min(100, Number(maxBackups) || 10));
+  const list = listDatabaseBackups();
+  if (list.length <= limit) return 0;
+  let removed = 0;
+  for (const old of list.slice(limit)) {
+    try {
+      if (fs.existsSync(old.filePath)) {
+        fs.unlinkSync(old.filePath);
+        removed += 1;
+      }
+    } catch {
+      // ignore individual unlink failures
+    }
+  }
+  return removed;
+}
+
+export async function resetDatabaseFull(): Promise<void> {
+  closeDatabase();
+  if (currentDbPath && fs.existsSync(currentDbPath)) {
+    fs.unlinkSync(currentDbPath);
+  }
+  await openConnection();
+  createTablesIfNotExist();
+  ensureColumnMigrations();
+  seedInitialDataIfEmpty();
+  persistDatabase();
+}
+
 export async function createDatabaseBackup(
   destinationPath?: string,
-  reason = 'manual'
+  reason = 'manual',
+  maxBackups?: number
 ): Promise<{ fileName: string; filePath: string; sizeBytes: number; createdAt: string; reason: string }> {
   const db = getRawSqlite();
   fs.mkdirSync(currentBackupDir, { recursive: true });
@@ -463,6 +500,10 @@ export async function createDatabaseBackup(
 
   const exported = db.export();
   fs.writeFileSync(targetPath, Buffer.from(exported));
+
+  if (!destinationPath && maxBackups && maxBackups > 0) {
+    pruneOldBackups(maxBackups);
+  }
 
   const stat = fs.statSync(targetPath);
   return {

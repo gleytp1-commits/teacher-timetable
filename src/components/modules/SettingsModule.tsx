@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Save, Upload, Trash2, ImageIcon } from 'lucide-react';
+import { Save, Upload, Trash2, ImageIcon, RotateCcw, AlertTriangle, ShieldAlert, Sliders } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Dialog } from '@/components/ui/dialog';
 import { getElectronAPI, unwrap } from '@/lib/api';
-import { THAI_DAYS, type AppSettings } from '@/types/timetable';
+import { THAI_DAYS, type AppSettings, type FactoryResetMode } from '@/types/timetable';
 
 interface SettingsModuleProps {
   settings: AppSettings;
@@ -18,6 +19,9 @@ interface SettingsModuleProps {
 export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModuleProps) {
   const [form, setForm] = useState<AppSettings>(settings);
   const [saving, setSaving] = useState(false);
+  const [resetDialogMode, setResetDialogMode] = useState<FactoryResetMode | null>(null);
+  const [backupBeforeReset, setBackupBeforeReset] = useState(true);
+  const [resetting, setResetting] = useState(false);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -66,7 +70,33 @@ export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModule
     }
   }
 
+  async function handleConfirmReset() {
+    if (!resetDialogMode) return;
+    setResetting(true);
+    try {
+      const res = await unwrap(
+        getElectronAPI().performFactoryReset({
+          mode: resetDialogMode,
+          backupBeforeReset,
+        })
+      );
+      setResetDialogMode(null);
+      await onRefresh();
+      onNotify(
+        res.backupCreated
+          ? `${res.message} (สำรองไว้ที่ ${res.backupCreated.fileName})`
+          : res.message,
+        'success'
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'รีเซ็ตโปรแกรมไม่สำเร็จ', 'error');
+    } finally {
+      setResetting(false);
+    }
+  }
+
   return (
+    <div className="space-y-4">
     <form onSubmit={handleSave} className="space-y-4">
       <Card>
         <CardHeader>
@@ -217,6 +247,26 @@ export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModule
               />
             </div>
           </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <Label className="mb-1.5 block">Custom Update Server URL (HTTPS — ไม่บังคับ)</Label>
+              <Input
+                value={form.updateServerUrl || ''}
+                onChange={(e) => setForm({ ...form, updateServerUrl: e.target.value })}
+                placeholder="https://update.school.th/teacher-timetable (เว้นว่างเพื่อใช้ GitHub Releases)"
+              />
+            </div>
+            <div>
+              <Label className="mb-1.5 block">จำนวนไฟล์สำรองสูงสุดที่เก็บไว้</Label>
+              <Input
+                type="number"
+                min={1}
+                max={100}
+                value={form.maxBackups ?? 10}
+                onChange={(e) => setForm({ ...form, maxBackups: Number(e.target.value) })}
+              />
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -227,5 +277,163 @@ export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModule
         </Button>
       </div>
     </form>
+
+    {/* FACTORY RESET SECTION (3 MODES) */}
+    <Card className="border-rose-200/80">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-rose-900">
+          <RotateCcw className="h-5 w-5 text-rose-600" />
+          รีเซ็ตโปรแกรม (Factory Reset)
+        </CardTitle>
+        <CardDescription>
+          คืนค่าโปรแกรมเมื่อการตั้งค่าหรือไฟล์แคชมีปัญหา โดยไม่ถอนการติดตั้งและไม่ลบระบบ Auto Update
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <label className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-medium text-emerald-900">
+          <input
+            type="checkbox"
+            checked={backupBeforeReset}
+            onChange={(e) => setBackupBeforeReset(e.target.checked)}
+            className="h-4 w-4 rounded border-emerald-400 accent-emerald-600"
+          />
+          สำรองฐานข้อมูลและไฟล์ตั้งค่าอัตโนมัติก่อนรีเซ็ต (Backup Before Reset — แนะนำ)
+        </label>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          {/* Mode 1: Reset Settings */}
+          <div className="flex flex-col justify-between rounded-xl border bg-white p-4">
+            <div>
+              <div className="flex items-center gap-2 font-bold text-slate-900">
+                <Sliders className="h-4 w-4 text-blue-600" />
+                1. Reset Settings
+              </div>
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                คืนค่าการตั้งค่าทั้งหมดเป็นค่าเริ่มต้น ไม่ลบข้อมูลครู รายวิชา ห้องเรียน หรือตารางสอน
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-4 w-full"
+              onClick={() => setResetDialogMode('reset-settings')}
+            >
+              Reset Settings
+            </Button>
+          </div>
+
+          {/* Mode 2: Reset Application */}
+          <div className="flex flex-col justify-between rounded-xl border border-amber-200 bg-amber-50/30 p-4">
+            <div>
+              <div className="flex items-center gap-2 font-bold text-amber-950">
+                <AlertTriangle className="h-4 w-4 text-amber-600" />
+                2. Reset Application
+              </div>
+              <p className="mt-1.5 text-xs text-amber-900/80">
+                ล้าง Cache และไฟล์ชั่วคราว สร้างไฟล์ตั้งค่าใหม่ คงไฟล์โปรแกรม ฐานข้อมูล และระบบ Auto Update ไว้
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-4 w-full border-amber-300 text-amber-900 hover:bg-amber-100"
+              onClick={() => setResetDialogMode('reset-app')}
+            >
+              Reset Application
+            </Button>
+          </div>
+
+          {/* Mode 3: Full Reset */}
+          <div className="flex flex-col justify-between rounded-xl border border-rose-200 bg-rose-50/40 p-4">
+            <div>
+              <div className="flex items-center gap-2 font-bold text-rose-950">
+                <ShieldAlert className="h-4 w-4 text-rose-600" />
+                3. Full Reset
+              </div>
+              <p className="mt-1.5 text-xs text-rose-900/80">
+                รีเซ็ตข้อมูลและฐานข้อมูลภายในโปรแกรมทั้งหมดเป็นค่าเริ่มต้น ไม่ถอนการติดตั้งและไม่ลบระบบ Auto Update
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              className="mt-4 w-full"
+              onClick={() => setResetDialogMode('full-reset')}
+            >
+              Full Reset
+            </Button>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+
+    {/* Confirmation Dialog before Reset */}
+    <Dialog
+      open={resetDialogMode !== null}
+      onOpenChange={(open) => {
+        if (!open && !resetting) setResetDialogMode(null);
+      }}
+      title={
+        resetDialogMode === 'reset-settings'
+          ? 'ยืนยัน Reset Settings'
+          : resetDialogMode === 'reset-app'
+            ? 'ยืนยัน Reset Application'
+            : 'ยืนยัน Full Reset (ล้างข้อมูลทั้งหมด)'
+      }
+    >
+      <div className="space-y-4 text-sm">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+          <p className="font-semibold">สิ่งที่ระบบจะดำเนินการ:</p>
+          {resetDialogMode === 'reset-settings' && (
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              <li>คืนค่าชื่อโรงเรียน วันเรียน และการตั้งค่าโปรแกรมเป็นค่าเริ่มต้น</li>
+              <li><strong>ข้อมูลครู รายวิชา ห้องเรียน ตารางสอน และประวัติไฟล์สำรองจะไม่ถูกลบ</strong></li>
+            </ul>
+          )}
+          {resetDialogMode === 'reset-app' && (
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              <li>ล้าง Cache, ไฟล์อัปเดตชั่วคราว และสร้างไฟล์ Configuration ใหม่</li>
+              <li>คืนค่าการตั้งค่าที่ผิดพลาดเป็นค่าเริ่มต้น</li>
+              <li><strong>ไฟล์โปรแกรม ระบบ Auto Update และข้อมูลตารางสอนยังคงอยู่</strong></li>
+            </ul>
+          )}
+          {resetDialogMode === 'full-reset' && (
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-rose-800">
+              <li><strong>ลบข้อมูลครู รายวิชา ห้องเรียน ตารางสอน และการตั้งค่าทั้งหมดในฐานข้อมูลปัจจุบัน</strong></li>
+              <li>สร้างฐานข้อมูลเริ่มต้นใหม่ (ไม่ถอนการติดตั้งโปรแกรมและไม่ลบระบบ Auto Update)</li>
+              <li>หากเลือก &ldquo;Backup Before Reset&rdquo; จะสามารถกู้คืนข้อมูลเดิมได้จากหน้า สำรองและกู้คืนข้อมูล</li>
+            </ul>
+          )}
+        </div>
+
+        <label className="flex items-center gap-2 text-xs font-medium">
+          <input
+            type="checkbox"
+            checked={backupBeforeReset}
+            onChange={(e) => setBackupBeforeReset(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 accent-emerald-600"
+          />
+          สำรองข้อมูลอัตโนมัติก่อนรีเซ็ต (Backup Before Reset)
+        </label>
+
+        <div className="flex justify-end gap-2 border-t pt-3">
+          <Button type="button" variant="outline" disabled={resetting} onClick={() => setResetDialogMode(null)}>
+            ยกเลิก
+          </Button>
+          <Button
+            type="button"
+            variant={resetDialogMode === 'full-reset' ? 'destructive' : 'default'}
+            disabled={resetting}
+            onClick={handleConfirmReset}
+          >
+            {resetting ? 'กำลังรีเซ็ต...' : 'Confirm Reset'}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+    </div>
   );
 }

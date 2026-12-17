@@ -109,10 +109,15 @@ const electronAPI = {
   restoreBackup: (filePath?: string) => ipcRenderer.invoke('backup:restore', filePath),
   deleteBackup: (filePath: string) => ipcRenderer.invoke('backup:delete', filePath),
 
-  // Auto Updater
+  // Auto Updater & Version Management
   getUpdateStatus: () => ipcRenderer.invoke('updater:getStatus'),
+  getAboutInfo: () => ipcRenderer.invoke('updater:getAbout'),
+  getChangelog: () => ipcRenderer.invoke('updater:getChangelog'),
+  acknowledgeUpdateBanner: () => ipcRenderer.invoke('updater:acknowledgeBanner'),
   checkForUpdates: () => ipcRenderer.invoke('updater:check'),
   downloadUpdate: () => ipcRenderer.invoke('updater:download'),
+  pauseUpdateDownload: () => ipcRenderer.invoke('updater:pause'),
+  resumeUpdateDownload: () => ipcRenderer.invoke('updater:resume'),
   installUpdateAndRestart: () => ipcRenderer.invoke('updater:install'),
   onUpdateStatus: (callback: (status: unknown) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, status: unknown) => callback(status);
@@ -121,6 +126,9 @@ const electronAPI = {
       ipcRenderer.removeListener('updater:status', listener);
     };
   },
+
+  // Factory Reset
+  performFactoryReset: (payload: unknown) => ipcRenderer.invoke('system:factoryReset', payload),
 };
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI);

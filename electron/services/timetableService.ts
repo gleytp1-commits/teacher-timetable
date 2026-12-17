@@ -1,6 +1,7 @@
 import { eq, and, asc, desc, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb, getRawSqlite, persistDatabase } from '../db/database';
+import { readAppConfig, writeAppConfig } from './configService';
 import {
   detectEntryConflicts,
   scanSchoolTimetableConflicts,
@@ -710,6 +711,8 @@ export function getAppSettings() {
     workingDays = [1, 2, 3, 4, 5];
   }
 
+  const fileCfg = readAppConfig();
+
   return {
     schoolName: map.get('schoolName') || 'โรงเรียนสาธิตพัฒนาการ',
     schoolAddress: map.get('schoolAddress') || '',
@@ -717,9 +720,11 @@ export function getAppSettings() {
     directorName: map.get('directorName') || '',
     academicHeadName: map.get('academicHeadName') || '',
     workingDays,
-    autoCheckUpdate: (map.get('autoCheckUpdate') || 'true') === 'true',
+    autoCheckUpdate: (map.get('autoCheckUpdate') || String(fileCfg.autoCheckUpdate)) === 'true',
     githubOwner: map.get('githubOwner') || 'gleytp1-commits',
     githubRepo: map.get('githubRepo') || 'teacher-timetable',
+    updateServerUrl: map.get('updateServerUrl') ?? fileCfg.updateServerUrl ?? '',
+    maxBackups: Number(map.get('maxBackups') || fileCfg.maxBackups || 10),
   };
 }
 
@@ -736,6 +741,8 @@ export function updateAppSettings(raw: Record<string, unknown>) {
     'autoCheckUpdate',
     'githubOwner',
     'githubRepo',
+    'updateServerUrl',
+    'maxBackups',
   ]);
 
   for (const [key, val] of Object.entries(raw)) {
@@ -748,6 +755,15 @@ export function updateAppSettings(raw: Record<string, unknown>) {
         set: { value: serialized, updatedAt: now },
       })
       .run();
+  }
+
+  // Sync runtime config keys to separated app-config.json
+  const cfgPatch: Record<string, unknown> = {};
+  if (raw.updateServerUrl !== undefined) cfgPatch.updateServerUrl = String(raw.updateServerUrl || '').trim();
+  if (raw.autoCheckUpdate !== undefined) cfgPatch.autoCheckUpdate = Boolean(raw.autoCheckUpdate);
+  if (raw.maxBackups !== undefined) cfgPatch.maxBackups = Math.max(1, Math.min(100, Number(raw.maxBackups) || 10));
+  if (Object.keys(cfgPatch).length > 0) {
+    writeAppConfig(cfgPatch);
   }
 
   persistDatabase();

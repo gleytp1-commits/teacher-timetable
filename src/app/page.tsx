@@ -122,8 +122,10 @@ export default function TeacherTimetableApp() {
   // Updater status
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({
     state: 'idle',
-    currentVersion: '1.0.0',
+    currentVersion: '1.0.5',
   });
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+  const [postUpdateNotice, setPostUpdateNotice] = useState<{ type: 'success' | 'rollback'; text: string } | null>(null);
 
   // Toast notification
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -211,9 +213,22 @@ export default function TeacherTimetableApp() {
       window.electronAPI.getUpdateStatus().then((res) => {
         if (res.success && res.data) setUpdateStatus(res.data);
       });
+      window.electronAPI.getAboutInfo().then((res) => {
+        if (res.success && res.data) {
+          if (res.data.lastRollbackMessage) {
+            setPostUpdateNotice({ type: 'rollback', text: res.data.lastRollbackMessage });
+          } else if (res.data.pendingUpdateSuccessVersion) {
+            setPostUpdateNotice({
+              type: 'success',
+              text: `อัปเดตโปรแกรมเป็นเวอร์ชัน v${res.data.pendingUpdateSuccessVersion} เรียบร้อยแล้ว ข้อมูลเดิมทั้งหมดถูกเก็บรักษาไว้ครบถ้วน`,
+            });
+          }
+        }
+      });
       const unsub = window.electronAPI.onUpdateStatus((status) => {
         setUpdateStatus(status);
         if (status.state === 'available') {
+          setUpdateBannerDismissed(false);
           notify(`พบอัปเดตเวอร์ชันใหม่ v${status.availableVersion}`, 'success');
         }
       });
@@ -449,10 +464,42 @@ export default function TeacherTimetableApp() {
           </div>
         </header>
 
+        {/* Post-Update Success or Rollback Notice */}
+        {postUpdateNotice && (
+          <div
+            className={`no-print flex items-center justify-between gap-3 border-b px-6 py-2.5 text-sm ${
+              postUpdateNotice.type === 'rollback'
+                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            }`}
+          >
+            <div className="flex items-center gap-2 font-medium">
+              {postUpdateNotice.type === 'rollback' ? (
+                <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              )}
+              <span>{postUpdateNotice.text}</span>
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 text-xs"
+              onClick={() => {
+                setPostUpdateNotice(null);
+                window.electronAPI?.acknowledgeUpdateBanner().catch(() => {});
+              }}
+            >
+              รับทราบ
+            </Button>
+          </div>
+        )}
+
         {/* Global Auto-Update Banner (visible on any page when update is available/downloading/downloaded) */}
-        {(updateStatus.state === 'available' ||
-          updateStatus.state === 'downloading' ||
-          updateStatus.state === 'downloaded') && (
+        {!updateBannerDismissed &&
+          (updateStatus.state === 'available' ||
+            updateStatus.state === 'downloading' ||
+            updateStatus.state === 'downloaded') && (
           <div className="no-print border-b border-blue-200 bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-2.5 text-white shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 text-sm">
@@ -662,7 +709,12 @@ export default function TeacherTimetableApp() {
               )}
 
               {activeTab === 'updates' && (
-                <UpdateModule status={updateStatus} appVersion={appVersion} onNotify={notify} />
+                <UpdateModule
+                  status={updateStatus}
+                  appVersion={appVersion}
+                  schoolLogo={settings.schoolLogo}
+                  onNotify={notify}
+                />
               )}
             </>
           )}

@@ -1,0 +1,21 @@
+[
+  {
+    "version": "1.2.0",
+    "build": 120,
+    "release_date": "2026-12-17",
+    "changes": [
+      "เพิ่มระบบ Auto Update แบบ In-place พร้อมตรวจสอบ SHA-256 และ Rollback อัตโนมัติ",
+      "เพิ่มระบบ Factory Reset 3 รูปแบบ (Reset Settings, Reset Application, Full Reset)",
+      "ปรับปรุงความเร็วการจัดตารางสอนอัตโนมัติด้วย Google OR-Tools CP-SAT"
+    ]
+  },
+  {
+    "version": "1.0.5",
+    "build": 105,
+    "release_date": "2026-12-15",
+    "changes": [
+      "เพิ่มระบบจัดตารางเรียนอัตโนมัติ (OR-Tools CP-SAT)",
+      "เพิ่มระบบส่งออกตารางสอนครูหลายคนพร้อมกัน (PDF / PNG / ZIP)"
+    ]
+  }
+]

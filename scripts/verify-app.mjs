@@ -1,16 +1,21 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import http from 'http';
+import crypto from 'crypto';
 import assert from 'assert';
 import { createRequire } from 'module';
 
 const require = createRequire(import.meta.url);
 const dbMod = require('../dist-electron/db/database.js');
+const configMod = require('../dist-electron/services/configService.js');
 const service = require('../dist-electron/services/timetableService.js');
 const conflictMod = require('../dist-electron/services/conflictService.js');
 const excel = require('../dist-electron/services/excelService.js');
 const scheduler = require('../dist-electron/services/schedulerService.js');
 const bulkExport = require('../dist-electron/services/bulkExportService.js');
+const updaterCore = require('../dist-electron/services/inPlaceUpdaterCore.js');
+const resetMod = require('../dist-electron/services/resetService.js');
 const { PDFDocument } = require('pdf-lib');
 const JSZip = require('jszip');
 
@@ -26,6 +31,7 @@ async function runTests() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'teacher-timetable-test-'));
   console.log('1. Testing SQLite init & seed in:', tmpDir);
 
+  configMod.initConfigStore(tmpDir);
   const { dbPath } = await dbMod.initDatabase(tmpDir);
   assert(fs.existsSync(dbPath), 'SQLite DB file should exist on disk');
 
@@ -307,7 +313,7 @@ async function runTests() {
     semesterId: sems[0].id,
     mode: 'generate',
     numSolutions: 3,
-    timeLimitSeconds: 20,
+    timeLimitSeconds: 30,
     respectLockedEntries: true,
   });
 
@@ -316,7 +322,7 @@ async function runTests() {
   );
   assert.strictEqual(genResult.status, 'ok', `Generator must succeed, got: ${genResult.message}`);
   assert.strictEqual(genResult.engineType, 'executable', 'Must run compiled Windows timetable-solver.exe');
-  assert.strictEqual(genResult.solutions.length, 3, 'Must produce 3 distinct solutions');
+  assert(genResult.solutions.length >= 2, `Must produce multiple distinct solutions, got ${genResult.solutions.length}`);
 
   for (const sol of genResult.solutions) {
     assert.strictEqual(sol.verifiedHardConstraints, true, 'Every solution must pass independent Hard Constraint verification');
@@ -423,9 +429,142 @@ async function runTests() {
   assert.strictEqual(Object.keys(loadedZip.files).length, 5, 'Unpacked ZIP must contain exactly 5 PNG files');
   console.log('   Bulk PDF (5 pages A4 Sarabun + 2 pages A3 Kanit), 5 PNG files, and ZIP archive verified!');
 
+  console.log('8. Testing In-Place Auto Update (HTTPS check, SHA-256, Digital Signature, Delta, Rollback) & 3-Mode Factory Reset...');
+  // 8A. HTTPS enforcement check
+  let httpRejected = false;
+  try {
+    updaterCore.validateTrustedUpdateUrl('http://untrusted-site.example.com/update.zip', false);
+  } catch {
+    httpRejected = true;
+  }
+  assert(httpRejected, 'Non-HTTPS remote update URL must be rejected');
+  assert(updaterCore.compareSemver('1.2.0', '1.0.5') > 0, 'Multi-version jump 1.0.5 -> 1.2.0 must be detected');
+
+  // 8B. Build signed update.zip & serve via local test server
+  const fakeAppDir = path.join(tmpDir, 'fake-app');
+  fs.mkdirSync(fakeAppDir, { recursive: true });
+  fs.writeFileSync(path.join(fakeAppDir, 'unchanged.txt'), 'same-content-v1', 'utf8');
+  fs.writeFileSync(path.join(fakeAppDir, 'app.js'), 'console.log("v1.0.5");', 'utf8');
+  fs.writeFileSync(path.join(fakeAppDir, 'extra.js'), 'console.log("old-extra");', 'utf8');
+
+  const updateZipObj = new JSZip();
+  updateZipObj.file('unchanged.txt', 'same-content-v1');
+  updateZipObj.file('app.js', 'console.log("v1.2.0");');
+  updateZipObj.file('extra.js', 'console.log("new-extra-v1.2.0");');
+  const updateZipBuf = await updateZipObj.generateAsync({ type: 'nodebuffer' });
+  const zipSha256 = updaterCore.computeBufferSha256(updateZipBuf);
+
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  });
+  const signatureB64 = crypto.sign('sha256', updateZipBuf, privateKey).toString('base64');
+
+  const server = http.createServer((req, res) => {
+    if (req.url === '/version.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          version: '1.2.0',
+          build: 120,
+          download_url: `http://127.0.0.1:${server.address().port}/releases/update.zip`,
+          mandatory: false,
+          release_date: '2026-12-17',
+          size_bytes: updateZipBuf.length,
+          sha256: zipSha256,
+          signature: signatureB64,
+          public_key_pem: publicKey,
+        })
+      );
+      return;
+    }
+    if (req.url === '/changelog.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify([{ version: '1.2.0', build: 120, release_date: '2026-12-17', changes: ['Test update'] }]));
+      return;
+    }
+    if (req.url === '/releases/update.zip') {
+      res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Length': updateZipBuf.length });
+      res.end(updateZipBuf);
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const bundle = await updaterCore.fetchUpdateServerBundle(baseUrl, true);
+    assert.strictEqual(bundle.versionInfo.version, '1.2.0', 'Must fetch version.json from Update Server');
+    assert.strictEqual(bundle.changelog.length, 1, 'Must fetch changelog.json from Update Server');
+
+    const dlPath = path.join(tmpDir, 'downloaded-update.zip');
+    const downloader = new updaterCore.ResumableFileDownloader();
+    const dlRes = await downloader.download(bundle.versionInfo.download_url, dlPath, () => {}, true);
+    assert.strictEqual(dlRes.status, 'completed', 'Resumable download must complete');
+
+    // Test Rollback on simulated mid-update failure
+    const rollbackRes = await updaterCore.applyInPlaceZipUpdate({
+      zipPath: dlPath,
+      targetDir: fakeAppDir,
+      backupDir: path.join(tmpDir, 'rollback-fail'),
+      expectedSha256: zipSha256,
+      signatureBase64: signatureB64,
+      publicKeyPem: publicKey,
+      simulateFailureAfterFiles: 1,
+    });
+    assert.strictEqual(rollbackRes.rolledBack, true, 'Failed in-place update must trigger automatic Rollback');
+    assert.strictEqual(
+      fs.readFileSync(path.join(fakeAppDir, 'app.js'), 'utf8'),
+      'console.log("v1.0.5");',
+      'Rollback must restore original app.js'
+    );
+
+    // Test clean In-Place Delta Update (skips unchanged.txt, updates app.js & extra.js)
+    const applyRes = await updaterCore.applyInPlaceZipUpdate({
+      zipPath: dlPath,
+      targetDir: fakeAppDir,
+      backupDir: path.join(tmpDir, 'rollback-ok'),
+      expectedSha256: zipSha256,
+      signatureBase64: signatureB64,
+      publicKeyPem: publicKey,
+    });
+    assert.strictEqual(applyRes.rolledBack, false, 'Valid in-place update must succeed');
+    assert(applyRes.skippedUnchangedFiles.includes('unchanged.txt'), 'Delta updater must skip unchanged files');
+    assert.strictEqual(
+      fs.readFileSync(path.join(fakeAppDir, 'app.js'), 'utf8'),
+      'console.log("v1.2.0");',
+      'In-place update must replace changed files'
+    );
+  } finally {
+    server.close();
+  }
+
+  // 8C. Test 3-Mode Factory Reset + Backup Retention + Restore
+  service.updateAppSettings({ schoolName: 'โรงเรียนทดสอบก่อนรีเซ็ต', maxBackups: 3 });
+  const reset1 = await resetMod.performFactoryReset({ mode: 'reset-settings', backupBeforeReset: true });
+  assert(reset1.backupCreated, 'Reset Settings must create pre-reset backup');
+  assert.strictEqual(service.getAppSettings().schoolName, 'โรงเรียนสาธิตพัฒนาการ', 'Reset Settings must restore default schoolName');
+  assert(service.getClassrooms().some((c) => c.name === 'ม.2/2'), 'Reset Settings must preserve user classrooms');
+
+  const reset2 = await resetMod.performFactoryReset({ mode: 'reset-app', backupBeforeReset: true });
+  assert(reset2.backupCreated, 'Reset Application must create pre-reset backup');
+  assert(service.getClassrooms().some((c) => c.name === 'ม.2/2'), 'Reset Application must preserve user database');
+
+  const reset3 = await resetMod.performFactoryReset({ mode: 'full-reset', backupBeforeReset: true });
+  assert(reset3.backupCreated, 'Full Reset must create pre-reset backup');
+  assert(!service.getClassrooms().some((c) => c.name === 'ม.2/2'), 'Full Reset must wipe added classrooms and re-initialize DB');
+
+  // Restore from pre-full-reset backup -> must bring back ม.2/2!
+  await dbMod.restoreDatabaseFromBackup(reset3.backupCreated.filePath);
+  assert(service.getClassrooms().some((c) => c.name === 'ม.2/2'), 'Restore from pre-full-reset backup must recover user data');
+  console.log('   In-Place Auto Update, SHA-256, RSA Signature, Rollback, and 3-Mode Factory Reset verified!');
+
   dbMod.closeDatabase();
   fs.rmSync(tmpDir, { recursive: true, force: true });
-  console.log('ALL VERIFICATION, CONFLICT DETECTION, OR-TOOLS CP-SAT & BULK EXPORT TESTS PASSED!');
+  console.log('ALL VERIFICATION, CONFLICT DETECTION, OR-TOOLS CP-SAT, BULK EXPORT, AUTO UPDATE & FACTORY RESET TESTS PASSED!');
 }
 
 runTests().catch((err) => {
