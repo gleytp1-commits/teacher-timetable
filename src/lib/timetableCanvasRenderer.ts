@@ -2,6 +2,7 @@ import {
   THAI_DAYS,
   type AcademicYear,
   type AppSettings,
+  type Classroom,
   type Semester,
   type Teacher,
   type TimeSlot,
@@ -471,4 +472,145 @@ export async function renderTeacherTimetableCanvas(
   ctx.fillText(`ตารางสอน ${teacherName}`, padX + contentW, height - Math.round(12 * scale));
 
   return canvas;
+}
+
+/**
+ * Renders 1 or multiple teachers into ONE single combined PNG image (stacked vertically).
+ * Automatically scales page dimensions if many teachers are combined so canvas height stays within browser limits.
+ */
+export async function renderCombinedTeachersTimetableCanvas(params: {
+  teachers: Teacher[];
+  entries: TimetableEntry[];
+  timeSlots: TimeSlot[];
+  settings: AppSettings;
+  activeYear?: AcademicYear;
+  activeSemester?: Semester;
+  width: number;
+  height: number;
+  fontFamily: 'Sarabun' | 'Kanit';
+  onPageProgress?: (current: number, total: number, teacherName: string) => void;
+}): Promise<HTMLCanvasElement> {
+  const { teachers, width, height, onPageProgress } = params;
+  if (teachers.length === 0) {
+    throw new Error('ไม่มีครูที่เลือกสำหรับสร้างภาพ PNG');
+  }
+
+  if (teachers.length === 1) {
+    const t = teachers[0];
+    onPageProgress?.(1, 1, `${t.prefix}${t.firstName} ${t.lastName}`);
+    return renderTeacherTimetableCanvas({
+      teacher: t,
+      entries: params.entries,
+      timeSlots: params.timeSlots,
+      settings: params.settings,
+      activeYear: params.activeYear,
+      activeSemester: params.activeSemester,
+      width,
+      height,
+      fontFamily: params.fontFamily,
+    });
+  }
+
+  // Keep total stacked height safely under 15,000 px for Windows/Chromium Canvas stability
+  const MAX_TOTAL_HEIGHT = 15000;
+  const gap = 16;
+  const rawTotalH = teachers.length * height + (teachers.length - 1) * gap;
+  const fitRatio = rawTotalH > MAX_TOTAL_HEIGHT ? MAX_TOTAL_HEIGHT / rawTotalH : 1;
+  const pageW = Math.max(960, Math.round(width * fitRatio));
+  const pageH = Math.max(540, Math.round(height * fitRatio));
+  const scaledGap = Math.max(8, Math.round(gap * fitRatio));
+  const totalH = teachers.length * pageH + (teachers.length - 1) * scaledGap;
+
+  const combined = document.createElement('canvas');
+  combined.width = pageW;
+  combined.height = totalH;
+  const outCtx = combined.getContext('2d');
+  if (!outCtx) throw new Error('ไม่สามารถสร้าง Combined Canvas Context ได้');
+
+  outCtx.fillStyle = '#e2e8f0';
+  outCtx.fillRect(0, 0, pageW, totalH);
+
+  const pageCanvas = document.createElement('canvas');
+  for (let i = 0; i < teachers.length; i++) {
+    const t = teachers[i];
+    const tName = `${t.prefix}${t.firstName} ${t.lastName}`;
+    onPageProgress?.(i + 1, teachers.length, tName);
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+
+    await renderTeacherTimetableCanvas({
+      teacher: t,
+      entries: params.entries,
+      timeSlots: params.timeSlots,
+      settings: params.settings,
+      activeYear: params.activeYear,
+      activeSemester: params.activeSemester,
+      width: pageW,
+      height: pageH,
+      fontFamily: params.fontFamily,
+      canvas: pageCanvas,
+    });
+
+    outCtx.drawImage(pageCanvas, 0, i * (pageH + scaledGap));
+  }
+
+  pageCanvas.width = 1;
+  pageCanvas.height = 1;
+  return combined;
+}
+
+/**
+ * Renders a single classroom timetable onto a crisp high-res Canvas for 1-click PNG export.
+ */
+export async function renderClassroomTimetableCanvas(params: {
+  classroom: Classroom;
+  entries: TimetableEntry[];
+  timeSlots: TimeSlot[];
+  settings: AppSettings;
+  activeYear?: AcademicYear;
+  activeSemester?: Semester;
+  width?: number;
+  height?: number;
+  fontFamily?: 'Sarabun' | 'Kanit';
+}): Promise<HTMLCanvasElement> {
+  const { classroom, entries, timeSlots, settings, activeYear, activeSemester } = params;
+  const width = params.width || 1920;
+  const height = params.height || 1080;
+  const fontFamily = params.fontFamily || 'Sarabun';
+
+  // Reuse teacher renderer by projecting classroom entries with teacherName shown in the bottom line
+  const syntheticTeacher: Teacher = {
+    id: -classroom.id,
+    code: classroom.name,
+    prefix: 'ห้องเรียน ',
+    firstName: classroom.name,
+    lastName: '',
+    department: classroom.gradeLevel,
+    email: '',
+    phone: '',
+    maxPeriodsPerWeek: timeSlots.filter((s) => !s.isBreak && !s.isActivity).length * (settings.workingDays.length || 5),
+    color: '#2563eb',
+    isActive: true,
+    createdAt: classroom.createdAt,
+  };
+
+  const projectedEntries: TimetableEntry[] = entries
+    .filter((e) => e.classroomId === classroom.id)
+    .map((e) => ({
+      ...e,
+      teacherId: syntheticTeacher.id,
+      classroomName: e.teacherName || '',
+      studentGroup: '',
+    }));
+
+  return renderTeacherTimetableCanvas({
+    teacher: syntheticTeacher,
+    entries: projectedEntries,
+    timeSlots,
+    settings,
+    activeYear,
+    activeSemester,
+    width,
+    height,
+    fontFamily,
+  });
 }

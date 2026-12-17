@@ -25,7 +25,10 @@ import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { getElectronAPI, unwrap } from '@/lib/api';
-import { renderTeacherTimetableCanvas } from '@/lib/timetableCanvasRenderer';
+import {
+  renderCombinedTeachersTimetableCanvas,
+  renderTeacherTimetableCanvas,
+} from '@/lib/timetableCanvasRenderer';
 import type {
   AcademicYear,
   AppSettings,
@@ -83,7 +86,7 @@ export function BulkExportModule({
   const [resolutionPreset, setResolutionPreset] = useState<ResolutionPreset>('1920x1080');
   const [customWidth, setCustomWidth] = useState(2400);
   const [customHeight, setCustomHeight] = useState(1600);
-  const [pngPackageMode, setPngPackageMode] = useState<'folder' | 'zip'>('folder');
+  const [pngPackageMode, setPngPackageMode] = useState<'single' | 'folder' | 'zip'>('folder');
 
   // Preview & Progress state
   const [previewIdx, setPreviewIdx] = useState(0);
@@ -306,7 +309,74 @@ export function BulkExportModule({
         });
         onNotify(`ส่งออก PDF สำเร็จ (${res.pageCount} หน้า)`, 'success');
       } else {
-        // PNG Export (Folder or ZIP) using single reusable Canvas for low memory usage
+        // PNG Export: 1 Image (Single PNG) OR Multiple Images (Folder / ZIP)
+        const total = selectedTeachersSorted.length;
+
+        if (pngPackageMode === 'single') {
+          setProgress({
+            current: 0,
+            total,
+            percent: 10,
+            message:
+              total === 1
+                ? 'กำลังสร้างไฟล์ภาพ PNG 1 รูป...'
+                : `กำลังรวมตารางสอน ${total} ท่าน เป็นภาพ PNG เดียว...`,
+          });
+
+          const combinedCanvas = await renderCombinedTeachersTimetableCanvas({
+            teachers: selectedTeachersSorted,
+            entries,
+            timeSlots,
+            settings,
+            activeYear,
+            activeSemester,
+            width: targetDims.w,
+            height: targetDims.h,
+            fontFamily,
+            onPageProgress: (cur, tot, tName) => {
+              setProgress({
+                current: cur,
+                total: tot,
+                percent: Math.round((cur / tot) * 85),
+                message: `กำลังวาดตาราง (${cur}/${tot}): ${tName}`,
+              });
+            },
+          });
+
+          const base64Data = combinedCanvas.toDataURL('image/png');
+          combinedCanvas.width = 1;
+          combinedCanvas.height = 1;
+
+          const defaultFileName =
+            total === 1
+              ? `${selectedTeachersSorted[0].prefix}${selectedTeachersSorted[0].firstName} ${selectedTeachersSorted[0].lastName}`
+              : `ตารางสอนครูรวม_${total}_ท่าน`;
+
+          setProgress({
+            current: total,
+            total,
+            percent: 95,
+            message: 'กำลังเลือกตำแหน่งบันทึกไฟล์ PNG...',
+          });
+
+          const saved = await unwrap(api.bulkSaveSinglePngDialog({ defaultFileName, base64Data }));
+          setProgress({
+            current: total,
+            total,
+            percent: 100,
+            message: 'บันทึกไฟล์ภาพ PNG 1 รูปสำเร็จ!',
+          });
+          setLastExport({
+            path: saved.filePath,
+            summary:
+              total === 1
+                ? `บันทึกไฟล์ภาพ PNG สำเร็จ (1 รูป)`
+                : `รวมตารางสอน ${total} ท่านเป็นไฟล์ภาพ PNG เดียวสำเร็จ (1 รูป)`,
+          });
+          onNotify('บันทึกไฟล์ภาพ PNG สำเร็จแล้ว', 'success');
+          return;
+        }
+
         let dirPath = '';
         let zipPath = '';
 
@@ -320,7 +390,6 @@ export function BulkExportModule({
         }
 
         const reusableCanvas = document.createElement('canvas');
-        const total = selectedTeachersSorted.length;
 
         try {
           for (let i = 0; i < total; i++) {
@@ -667,13 +736,14 @@ export function BulkExportModule({
 
                 {exportFormat === 'png' && (
                   <div className="col-span-2">
-                    <Label className="mb-1 block text-xs">รูปแบบการจัดเก็บ PNG</Label>
+                    <Label className="mb-1 block text-xs">รูปแบบการส่งออก PNG (1 รูป หรือ หลายรูป)</Label>
                     <Select
                       value={pngPackageMode}
-                      onChange={(e) => setPngPackageMode(e.target.value as 'folder' | 'zip')}
+                      onChange={(e) => setPngPackageMode(e.target.value as 'single' | 'folder' | 'zip')}
                     >
-                      <option value="folder">บันทึก PNG แยกไฟล์ในโฟลเดอร์ (ชื่อครู.png)</option>
-                      <option value="zip">รวม PNG ทั้งหมดเป็น ZIP ไฟล์เดียว (.zip)</option>
+                      <option value="single">ส่งออกเป็น 1 รูป (ไฟล์ PNG เดียว — 1 ครู หรือรวมทุกคน)</option>
+                      <option value="folder">ส่งออกหลายรูป แยกไฟล์ในโฟลเดอร์ (1 ครูต่อ 1 ไฟล์ PNG)</option>
+                      <option value="zip">ส่งออกหลายรูป รวมเป็น ZIP ไฟล์เดียว (.zip)</option>
                     </Select>
                   </div>
                 )}
@@ -717,7 +787,9 @@ export function BulkExportModule({
                   <div className="text-xs text-muted-foreground">
                     {exportFormat === 'pdf'
                       ? `จะสร้าง PDF รวม ${selectedTeachersSorted.length} หน้า (${paperSize} ${orientation === 'landscape' ? 'แนวนอน' : 'แนวตั้ง'})`
-                      : `จะสร้างภาพ PNG ${selectedTeachersSorted.length} ไฟล์ ขนาด ${targetDims.w}×${targetDims.h} px`}
+                      : pngPackageMode === 'single'
+                        ? `จะสร้างไฟล์ภาพ PNG 1 รูป (${selectedTeachersSorted.length} ท่าน • ${targetDims.w}×${targetDims.h} px)`
+                        : `จะสร้างภาพ PNG ${selectedTeachersSorted.length} ไฟล์ ขนาด ${targetDims.w}×${targetDims.h} px`}
                   </div>
                   <Button
                     onClick={handleExport}
@@ -735,9 +807,11 @@ export function BulkExportModule({
                       ? 'กำลังส่งออก...'
                       : exportFormat === 'pdf'
                         ? `Export PDF (${selectedTeachersSorted.length} ท่าน)`
-                        : pngPackageMode === 'zip'
-                          ? `Export PNG ZIP (${selectedTeachersSorted.length} ไฟล์)`
-                          : `Export PNG แยกไฟล์ (${selectedTeachersSorted.length} ไฟล์)`}
+                        : pngPackageMode === 'single'
+                          ? `Export PNG 1 รูป (${selectedTeachersSorted.length} ท่าน)`
+                          : pngPackageMode === 'zip'
+                            ? `Export PNG ZIP (${selectedTeachersSorted.length} ไฟล์)`
+                            : `Export PNG หลายรูป (${selectedTeachersSorted.length} ไฟล์)`}
                   </Button>
                 </div>
               </div>

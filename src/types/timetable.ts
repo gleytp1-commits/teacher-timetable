@@ -575,6 +575,10 @@ export interface ElectronAPI {
     fileName: string;
     base64Data: string;
   }) => Promise<IpcResult<{ filePath: string }>>;
+  bulkSaveSinglePngDialog: (payload: {
+    defaultFileName: string;
+    base64Data: string;
+  }) => Promise<IpcResult<{ filePath: string }>>;
   bulkStartZip: (targetZipPath: string) => Promise<IpcResult<{ started: boolean }>>;
   bulkAddPngToZip: (payload: { fileName: string; base64Data: string }) => Promise<IpcResult<{ count: number }>>;
   bulkFinishZip: () => Promise<IpcResult<{ filePath: string; fileCount: number; sizeBytes: number }>>;

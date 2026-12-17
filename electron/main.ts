@@ -268,6 +268,23 @@ function registerIpcHandlers(): void {
   handleIpc('bulkExport:savePngFile', (payload: { dirPath: string; fileName: string; base64Data: string }) =>
     bulkExport.saveSingleTeacherPng(payload.dirPath, payload.fileName, payload.base64Data)
   );
+  handleIpc('bulkExport:saveSinglePngDialog', async (payload: { defaultFileName: string; base64Data: string }) => {
+    if (!mainWindow) throw new Error('Window not ready');
+    const safeDefault = `${bulkExport.sanitizeFileName((payload.defaultFileName || 'timetable').replace(/\.png$/i, ''))}.png`;
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'บันทึกตารางสอนเป็นไฟล์ภาพ PNG',
+      defaultPath: safeDefault,
+      filters: [{ name: 'PNG Image', extensions: ['png'] }],
+    });
+    if (result.canceled || !result.filePath) {
+      throw new Error('ยกเลิกการบันทึกภาพ PNG');
+    }
+    const commaIdx = payload.base64Data.indexOf(',');
+    const rawB64 = commaIdx >= 0 ? payload.base64Data.slice(commaIdx + 1) : payload.base64Data;
+    fs.mkdirSync(path.dirname(result.filePath), { recursive: true });
+    fs.writeFileSync(result.filePath, Buffer.from(rawB64, 'base64'));
+    return { filePath: result.filePath };
+  });
   handleIpc('bulkExport:startZip', (targetZipPath: string) => bulkExport.startPngZipSession(targetZipPath));
   handleIpc('bulkExport:addPngToZip', (payload: { fileName: string; base64Data: string }) =>
     bulkExport.addPngToZipSession(payload.fileName, payload.base64Data)

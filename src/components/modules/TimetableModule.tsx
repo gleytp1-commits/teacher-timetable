@@ -16,6 +16,7 @@ import {
   Printer,
   FileSpreadsheet,
   FileDown,
+  Image as ImageIcon,
   Trash2,
   ArrowRightLeft,
   Pencil,
@@ -44,6 +45,10 @@ import { Input } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { ApiError, getElectronAPI, unwrap } from '@/lib/api';
+import {
+  renderClassroomTimetableCanvas,
+  renderTeacherTimetableCanvas,
+} from '@/lib/timetableCanvasRenderer';
 import {
   THAI_DAYS,
   type AcademicYear,
@@ -774,6 +779,62 @@ export function TimetableModule({
     }
   }
 
+  async function handleExportCurrentPng() {
+    try {
+      let canvas: HTMLCanvasElement;
+      let defaultFileName = currentTitle || 'timetable';
+
+      if (viewMode === 'teacher') {
+        const teacher = teachers.find((t) => String(t.id) === String(effectiveTeacherId));
+        if (!teacher) {
+          onNotify('กรุณาเลือกครูผู้สอนก่อนส่งออกภาพ PNG', 'error');
+          return;
+        }
+        defaultFileName = `ตารางสอน_${teacher.prefix}${teacher.firstName}_${teacher.lastName}`;
+        canvas = await renderTeacherTimetableCanvas({
+          teacher,
+          entries,
+          timeSlots,
+          settings,
+          activeYear,
+          activeSemester,
+          width: 1920,
+          height: 1080,
+          fontFamily: 'Sarabun',
+        });
+      } else {
+        const classroom = classrooms.find((c) => String(c.id) === String(effectiveClassroomId)) || classrooms[0];
+        if (!classroom) {
+          onNotify('กรุณาเลือกห้องเรียนก่อนส่งออกภาพ PNG', 'error');
+          return;
+        }
+        defaultFileName = `ตารางเรียน_${classroom.name}`;
+        canvas = await renderClassroomTimetableCanvas({
+          classroom,
+          entries,
+          timeSlots,
+          settings,
+          activeYear,
+          activeSemester,
+          width: 1920,
+          height: 1080,
+          fontFamily: 'Sarabun',
+        });
+      }
+
+      const base64Data = canvas.toDataURL('image/png');
+      canvas.width = 1;
+      canvas.height = 1;
+      const res = await unwrap(
+        getElectronAPI().bulkSaveSinglePngDialog({ defaultFileName, base64Data })
+      );
+      onNotify(`บันทึกไฟล์ภาพ PNG สำเร็จ: ${res.filePath}`, 'success');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'บันทึกภาพ PNG ไม่สำเร็จ';
+      if (!msg.includes('ยกเลิก')) onNotify(msg, 'error');
+    }
+  }
+
   async function handleToggleLock(entry: TimetableEntry) {
     try {
       const nextLocked = !entry.isLocked;
@@ -1048,6 +1109,15 @@ export function TimetableModule({
                   title="ส่งออก Excel"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 rounded-lg px-2 text-xs hover:bg-white"
+                  onClick={handleExportCurrentPng}
+                  title="บันทึกเป็นภาพ PNG (1 รูป)"
+                >
+                  <ImageIcon className="h-3.5 w-3.5 text-indigo-600" />
                 </Button>
                 <Button
                   variant="ghost"

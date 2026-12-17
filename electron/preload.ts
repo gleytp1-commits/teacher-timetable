@@ -86,6 +86,7 @@ const electronAPI = {
   bulkChooseDirectory: () => ipcRenderer.invoke('bulkExport:chooseDirectory'),
   bulkChooseZipPath: () => ipcRenderer.invoke('bulkExport:chooseZipPath'),
   bulkSavePngFile: (payload: unknown) => ipcRenderer.invoke('bulkExport:savePngFile', payload),
+  bulkSaveSinglePngDialog: (payload: unknown) => ipcRenderer.invoke('bulkExport:saveSinglePngDialog', payload),
   bulkStartZip: (targetZipPath: string) => ipcRenderer.invoke('bulkExport:startZip', targetZipPath),
   bulkAddPngToZip: (payload: unknown) => ipcRenderer.invoke('bulkExport:addPngToZip', payload),
   bulkFinishZip: () => ipcRenderer.invoke('bulkExport:finishZip'),

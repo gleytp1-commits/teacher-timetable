@@ -13,7 +13,7 @@ export interface AppConfigFile {
 
 export const APP_BUILD_INFO = {
   appName: 'Teacher Timetable',
-  buildNumber: 106,
+  buildNumber: 107,
   releaseDate: '2026-12-17',
 };
 
