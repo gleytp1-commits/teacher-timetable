@@ -23,6 +23,7 @@ export const subjects = sqliteTable('subjects', {
   code: text('code').notNull().unique(),
   name: text('name').notNull(),
   shortName: text('short_name').notNull(),
+  gradeLevel: text('grade_level').notNull().default(''),
   department: text('department').notNull().default('ทั่วไป'),
   credits: real('credits').notNull().default(1.0),
   periodsPerWeek: integer('periods_per_week').notNull().default(2),

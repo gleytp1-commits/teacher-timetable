@@ -157,6 +157,7 @@ function createTablesIfNotExist(): void {
       code TEXT NOT NULL UNIQUE,
       name TEXT NOT NULL,
       short_name TEXT NOT NULL,
+      grade_level TEXT NOT NULL DEFAULT '',
       department TEXT NOT NULL DEFAULT 'ทั่วไป',
       credits REAL NOT NULL DEFAULT 1.0,
       periods_per_week INTEGER NOT NULL DEFAULT 2,
@@ -282,6 +283,7 @@ function ensureColumnMigrations(): void {
   addColIfMissing('teachers', 'qualified_subject_ids', "TEXT NOT NULL DEFAULT '[]'");
   addColIfMissing('teachers', 'unavailable_days', "TEXT NOT NULL DEFAULT '[]'");
   addColIfMissing('teachers', 'unavailable_slots', "TEXT NOT NULL DEFAULT '[]'");
+  addColIfMissing('subjects', 'grade_level', "TEXT NOT NULL DEFAULT ''");
   addColIfMissing('subjects', 'periods_per_session', 'INTEGER NOT NULL DEFAULT 1');
   addColIfMissing('subjects', 'is_heavy', 'INTEGER NOT NULL DEFAULT 0');
   addColIfMissing('time_slots', 'is_activity', 'INTEGER NOT NULL DEFAULT 0');

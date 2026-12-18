@@ -86,9 +86,10 @@ export const teacherSchema = z.object({
 });
 
 export const subjectSchema = z.object({
-  code: z.string().trim().min(1, 'กรุณาระบุรหัสวิชา').max(30),
+  code: z.string().trim().max(30).optional().default(''),
   name: z.string().trim().min(1, 'กรุณาระบุชื่อรายวิชา').max(120),
   shortName: z.string().trim().min(1, 'กรุณาระบุชื่อย่อ').max(40),
+  gradeLevel: z.string().trim().max(60).optional().default(''),
   department: z.string().trim().max(100).default('ทั่วไป'),
   credits: z.coerce.number().min(0).max(20).default(1.0),
   periodsPerWeek: z.coerce.number().int().min(1).max(30).default(2),
@@ -196,10 +197,16 @@ export function getSubjects() {
 
 export function createSubject(raw: unknown) {
   const data = subjectSchema.parse(raw);
+  const resolvedCode =
+    data.code && data.code.trim().length > 0
+      ? data.code.trim()
+      : `SUB-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 1000)
+          .toString()
+          .padStart(3, '0')}`;
   const now = new Date().toISOString();
   const created = getDb()
     .insert(subjects)
-    .values({ ...data, createdAt: now })
+    .values({ ...data, code: resolvedCode, createdAt: now })
     .returning()
     .get();
   persistDatabase();
@@ -208,6 +215,9 @@ export function createSubject(raw: unknown) {
 
 export function updateSubject(id: number, raw: unknown) {
   const data = subjectSchema.partial().parse(raw);
+  if (data.code !== undefined && data.code.trim() === '') {
+    delete data.code;
+  }
   const updated = getDb().update(subjects).set(data).where(eq(subjects.id, id)).returning().get();
   persistDatabase();
   return updated;

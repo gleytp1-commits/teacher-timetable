@@ -1269,6 +1269,11 @@ export function TimetableModule({
               teachers={teachers}
               entriesForActiveView={filteredEntries}
               viewMode={viewMode}
+              activeGradeLevel={
+                viewMode === 'classroom'
+                  ? classrooms.find((c) => String(c.id) === String(effectiveClassroomId))?.gradeLevel
+                  : undefined
+              }
               dragSpan={dragSpan}
               onDragSpanChange={setDragSpan}
               selectedAssignTeacherId={selectedAssignTeacherId}
@@ -1481,8 +1486,12 @@ export function TimetableModule({
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-bold text-slate-900">{activeDrag.subject.name}</p>
               <div className="mt-0.5 flex items-center justify-between text-[10.5px]">
-                <span className="font-mono font-semibold" style={{ color: activeDrag.subject.color }}>
-                  {activeDrag.subject.code}
+                <span className="truncate font-semibold" style={{ color: activeDrag.subject.color }}>
+                  {activeDrag.subject.gradeLevel ||
+                    (viewMode === 'classroom'
+                      ? classrooms.find((c) => String(c.id) === String(effectiveClassroomId))?.gradeLevel
+                      : undefined) ||
+                    'ทุกระดับชั้น'}
                 </span>
                 <span className="rounded bg-blue-50 px-1.5 py-0.2 font-bold text-blue-700">
                   {activeDrag.spanCount} คาบ
@@ -1556,7 +1565,8 @@ export function TimetableModule({
               <option value="">-- เลือกรายวิชา --</option>
               {subjects.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.code} - {s.name}
+                  {s.name}
+                  {s.gradeLevel ? ` (${s.gradeLevel})` : ''}
                 </option>
               ))}
             </Select>

@@ -26,6 +26,7 @@ export interface LibraryDragData {
 
 interface DraggableLibraryCardProps {
   subject: Subject;
+  activeGradeLevel?: string;
   scheduledCount: number;
   spanCount: number;
   assignedTeacherId: number | null;
@@ -35,6 +36,7 @@ interface DraggableLibraryCardProps {
 
 function DraggableLibraryCard({
   subject,
+  activeGradeLevel,
   scheduledCount,
   spanCount,
   assignedTeacherId,
@@ -100,9 +102,9 @@ function DraggableLibraryCard({
             <GripVertical className="h-3.5 w-3.5 shrink-0 text-slate-300 group-hover:text-slate-500" />
           </div>
 
-          <div className="mt-0.5 flex items-center justify-between text-[10.5px]">
-            <span className="font-mono font-semibold" style={{ color: subject.color }}>
-              {subject.code}
+          <div className="mt-0.5 flex items-center justify-between gap-2 text-[10.5px]">
+            <span className="truncate font-semibold" style={{ color: subject.color }}>
+              {subject.gradeLevel || activeGradeLevel || 'ทุกระดับชั้น'}
             </span>
             <span className="truncate text-slate-400">{subject.department}</span>
           </div>
@@ -145,6 +147,7 @@ interface SubjectLibrarySidebarProps {
   teachers: Teacher[];
   entriesForActiveView: TimetableEntry[];
   viewMode: 'classroom' | 'teacher' | 'all';
+  activeGradeLevel?: string;
   dragSpan: number;
   onDragSpanChange: (span: number) => void;
   selectedAssignTeacherId: string;
@@ -158,6 +161,7 @@ export function SubjectLibrarySidebar({
   teachers,
   entriesForActiveView,
   viewMode,
+  activeGradeLevel,
   dragSpan,
   onDragSpanChange,
   selectedAssignTeacherId,
@@ -200,8 +204,9 @@ export function SubjectLibrarySidebar({
       if (!q) return true;
       return (
         s.name.toLowerCase().includes(q) ||
-        s.code.toLowerCase().includes(q) ||
-        s.shortName.toLowerCase().includes(q)
+        (s.gradeLevel || '').toLowerCase().includes(q) ||
+        s.shortName.toLowerCase().includes(q) ||
+        s.code.toLowerCase().includes(q)
       );
     });
   }, [subjects, search, departmentFilter, hideCompleted, scheduledCountBySubject]);
@@ -235,7 +240,7 @@ export function SubjectLibrarySidebar({
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <Input
-            placeholder="ค้นหาชื่อวิชา หรือรหัส..."
+            placeholder="ค้นหาชื่อวิชา หรือระดับชั้น..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="h-8 rounded-lg bg-white pl-8 text-xs"
@@ -327,6 +332,7 @@ export function SubjectLibrarySidebar({
           <DraggableLibraryCard
             key={subject.id}
             subject={subject}
+            activeGradeLevel={activeGradeLevel}
             scheduledCount={scheduledCountBySubject.get(subject.id) || 0}
             spanCount={dragSpan}
             assignedTeacherId={

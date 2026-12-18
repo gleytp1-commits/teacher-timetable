@@ -16,9 +16,25 @@ interface SubjectsModuleProps {
   onNotify: (msg: string, type?: 'success' | 'error') => void;
 }
 
+const GRADE_LEVEL_PRESETS = [
+  { short: 'ป.1', label: 'ประถมศึกษาปีที่ 1' },
+  { short: 'ป.2', label: 'ประถมศึกษาปีที่ 2' },
+  { short: 'ป.3', label: 'ประถมศึกษาปีที่ 3' },
+  { short: 'ป.4', label: 'ประถมศึกษาปีที่ 4' },
+  { short: 'ป.5', label: 'ประถมศึกษาปีที่ 5' },
+  { short: 'ป.6', label: 'ประถมศึกษาปีที่ 6' },
+  { short: 'ม.1', label: 'มัธยมศึกษาปีที่ 1' },
+  { short: 'ม.2', label: 'มัธยมศึกษาปีที่ 2' },
+  { short: 'ม.3', label: 'มัธยมศึกษาปีที่ 3' },
+  { short: 'ม.4', label: 'มัธยมศึกษาปีที่ 4' },
+  { short: 'ม.5', label: 'มัธยมศึกษาปีที่ 5' },
+  { short: 'ม.6', label: 'มัธยมศึกษาปีที่ 6' },
+];
+
 const emptyForm = {
   code: '',
   name: '',
+  gradeLevel: '',
   shortName: '',
   department: 'ทั่วไป',
   credits: 1.5,
@@ -39,9 +55,10 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
-      s.code.toLowerCase().includes(q) ||
+      (s.gradeLevel || '').toLowerCase().includes(q) ||
       s.name.toLowerCase().includes(q) ||
-      s.department.toLowerCase().includes(q)
+      s.department.toLowerCase().includes(q) ||
+      s.code.toLowerCase().includes(q)
     );
   });
 
@@ -56,6 +73,7 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
     setForm({
       code: s.code,
       name: s.name,
+      gradeLevel: s.gradeLevel || '',
       shortName: s.shortName,
       department: s.department,
       credits: s.credits,
@@ -89,7 +107,7 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
   }
 
   async function handleDelete(s: Subject) {
-    if (!window.confirm(`ยืนยันการลบรายวิชา ${s.code} ${s.name}?`)) return;
+    if (!window.confirm(`ยืนยันการลบรายวิชา ${s.name}${s.gradeLevel ? ` (${s.gradeLevel})` : ''}?`)) return;
     try {
       await unwrap(getElectronAPI().deleteSubject(s.id));
       onNotify('ลบรายวิชาเรียบร้อยแล้ว', 'success');
@@ -108,7 +126,7 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
             <div className="relative w-64">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="ค้นหารหัสวิชา หรือชื่อวิชา..."
+                placeholder="ค้นหาชื่อวิชา หรือระดับชั้น..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-8"
@@ -125,8 +143,8 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-slate-50 text-left text-xs font-semibold text-slate-600">
-                  <th className="px-3 py-2.5">รหัสวิชา</th>
                   <th className="px-3 py-2.5">ชื่อรายวิชา</th>
+                  <th className="px-3 py-2.5">ระดับชั้น</th>
                   <th className="px-3 py-2.5">ชื่อย่อ</th>
                   <th className="px-3 py-2.5">กลุ่มสาระฯ</th>
                   <th className="px-3 py-2.5 text-center">หน่วยกิต</th>
@@ -137,12 +155,14 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
               <tbody className="divide-y">
                 {filtered.map((s) => (
                   <tr key={s.id} className="hover:bg-slate-50/70">
-                    <td className="px-3 py-2.5 font-mono text-xs font-semibold">{s.code}</td>
                     <td className="px-3 py-2.5">
                       <div className="flex items-center gap-2">
-                        <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: s.color }} />
+                        <span className="h-3 w-3 shrink-0 rounded-sm" style={{ backgroundColor: s.color }} />
                         <span className="font-medium">{s.name}</span>
                       </div>
+                    </td>
+                    <td className="px-3 py-2.5 text-xs font-medium text-slate-600">
+                      {s.gradeLevel || 'ทุกระดับชั้น'}
                     </td>
                     <td className="px-3 py-2.5 text-slate-600">{s.shortName}</td>
                     <td className="px-3 py-2.5 text-slate-600">{s.department}</td>
@@ -185,21 +205,12 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
       >
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="grid grid-cols-3 gap-3">
-            <div>
-              <Label className="mb-1 block">รหัสวิชา</Label>
+            <div className="col-span-2">
+              <Label className="mb-1 block">ชื่อรายวิชา</Label>
               <Input
-                placeholder="เช่น ท21101"
-                value={form.code}
-                onChange={(e) => setForm({ ...form, code: e.target.value })}
-                required
-              />
-            </div>
-            <div>
-              <Label className="mb-1 block">ชื่อย่อ</Label>
-              <Input
-                placeholder="เช่น ไทย"
-                value={form.shortName}
-                onChange={(e) => setForm({ ...form, shortName: e.target.value })}
+                placeholder="เช่น คณิตศาสตร์"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
                 required
               />
             </div>
@@ -214,14 +225,41 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
             </div>
           </div>
 
-          <div>
-            <Label className="mb-1 block">ชื่อรายวิชา</Label>
-            <Input
-              placeholder="เช่น ภาษาไทยพื้นฐาน"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              required
-            />
+          <div className="grid grid-cols-3 gap-3">
+            <div className="col-span-2">
+              <Label className="mb-1 block">ระดับชั้น</Label>
+              <Input
+                placeholder="เช่น ประถมศึกษาปีที่ 5"
+                value={form.gradeLevel}
+                onChange={(e) => setForm({ ...form, gradeLevel: e.target.value })}
+              />
+            </div>
+            <div>
+              <Label className="mb-1 block">ชื่อย่อ</Label>
+              <Input
+                placeholder="เช่น คณิต"
+                value={form.shortName}
+                onChange={(e) => setForm({ ...form, shortName: e.target.value })}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1">
+            {GRADE_LEVEL_PRESETS.map((preset) => (
+              <button
+                key={preset.short}
+                type="button"
+                onClick={() => setForm({ ...form, gradeLevel: preset.label })}
+                className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition ${
+                  form.gradeLevel === preset.label
+                    ? 'border-blue-500 bg-blue-500/15 text-blue-600'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300'
+                }`}
+              >
+                {preset.short}
+              </button>
+            ))}
           </div>
 
           <div>

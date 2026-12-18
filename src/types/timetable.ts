@@ -26,6 +26,7 @@ export interface Subject {
   code: string;
   name: string;
   shortName: string;
+  gradeLevel?: string;
   department: string;
   credits: number;
   periodsPerWeek: number;
