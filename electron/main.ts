@@ -34,6 +34,14 @@ import { performFactoryReset, type FactoryResetRequest } from './services/resetS
 
 let mainWindow: BrowserWindow | null = null;
 
+function localDateIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 // Register privileged custom protocol for serving Next.js static export offline
 protocol.registerSchemesAsPrivileged([
   {
@@ -60,8 +68,13 @@ function registerOfflineStaticProtocol(): void {
     }
 
     // Prevent directory traversal outside outDir
+    const resolvedOutDir = path.resolve(outDir);
     const safeRelative = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
-    let filePath = path.join(outDir, safeRelative);
+    let filePath = path.resolve(resolvedOutDir, safeRelative);
+    const relCheck = path.relative(resolvedOutDir, filePath);
+    if (relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
+      filePath = path.join(resolvedOutDir, 'index.html');
+    }
 
     if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
       filePath = path.join(filePath, 'index.html');
@@ -108,10 +121,10 @@ function registerIpcHandlers(): void {
 
   // Custom Frameless Window Controls
   handleIpc('window:minimize', () => {
-    mainWindow?.minimize();
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
   });
   handleIpc('window:toggleMaximize', () => {
-    if (!mainWindow) return false;
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
     if (mainWindow.isMaximized()) {
       mainWindow.unmaximize();
       return false;
@@ -119,9 +132,9 @@ function registerIpcHandlers(): void {
     mainWindow.maximize();
     return true;
   });
-  handleIpc('window:isMaximized', () => Boolean(mainWindow?.isMaximized()));
+  handleIpc('window:isMaximized', () => Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isMaximized()));
   handleIpc('window:close', () => {
-    mainWindow?.close();
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
   });
 
   // Teachers
@@ -169,7 +182,7 @@ function registerIpcHandlers(): void {
     if (!mainWindow) throw new Error('Window not ready');
     const result = await dialog.showSaveDialog(mainWindow, {
       title: 'บันทึกใบแจ้งการสอนแทน (PDF)',
-      defaultPath: `Substitute-Notice-${filters.dateIso || new Date().toISOString().slice(0, 10)}.pdf`,
+      defaultPath: `Substitute-Notice-${filters.dateIso || localDateIso()}.pdf`,
       filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
     });
     if (result.canceled || !result.filePath) {
@@ -251,7 +264,7 @@ function registerIpcHandlers(): void {
     if (!mainWindow) throw new Error('Window not ready');
     const result = await dialog.showSaveDialog(mainWindow, {
       title: 'ส่งออกตารางสอนเป็นไฟล์ Excel',
-      defaultPath: `Teacher-Timetable-${new Date().toISOString().slice(0, 10)}.xlsx`,
+      defaultPath: `Teacher-Timetable-${localDateIso()}.xlsx`,
       filters: [{ name: 'Excel Workbook', extensions: ['xlsx'] }],
     });
     if (result.canceled || !result.filePath) {
@@ -266,7 +279,7 @@ function registerIpcHandlers(): void {
     if (!mainWindow) throw new Error('Window not ready');
     const result = await dialog.showSaveDialog(mainWindow, {
       title: 'บันทึกตารางสอนเป็นไฟล์ PDF',
-      defaultPath: `Teacher-Timetable-${new Date().toISOString().slice(0, 10)}.pdf`,
+      defaultPath: `Teacher-Timetable-${localDateIso()}.pdf`,
       filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
     });
     if (result.canceled || !result.filePath) {
@@ -293,7 +306,7 @@ function registerIpcHandlers(): void {
     if (!mainWindow) throw new Error('Window not ready');
     const result = await dialog.showSaveDialog(mainWindow, {
       title: 'บันทึกตารางสอนครูรวม (PDF)',
-      defaultPath: `Teacher-Timetables-Bulk-${new Date().toISOString().slice(0, 10)}.pdf`,
+      defaultPath: `Teacher-Timetables-Bulk-${localDateIso()}.pdf`,
       filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
     });
     if (result.canceled || !result.filePath) {
@@ -310,7 +323,7 @@ function registerIpcHandlers(): void {
     if (!mainWindow) throw new Error('Window not ready');
     const result = await dialog.showSaveDialog(mainWindow, {
       title: 'บันทึกตารางเรียนห้องเรียนรวม (PDF)',
-      defaultPath: `Classroom-Timetables-Bulk-${new Date().toISOString().slice(0, 10)}.pdf`,
+      defaultPath: `Classroom-Timetables-Bulk-${localDateIso()}.pdf`,
       filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
     });
     if (result.canceled || !result.filePath) {
@@ -339,7 +352,7 @@ function registerIpcHandlers(): void {
     if (!mainWindow) throw new Error('Window not ready');
     const result = await dialog.showSaveDialog(mainWindow, {
       title: 'บันทึกไฟล์ ZIP รวมตารางสอนครู (PNG)',
-      defaultPath: `Teacher-Timetables-PNG-${new Date().toISOString().slice(0, 10)}.zip`,
+      defaultPath: `Teacher-Timetables-PNG-${localDateIso()}.zip`,
       filters: [{ name: 'ZIP Archive', extensions: ['zip'] }],
     });
     if (result.canceled || !result.filePath) {
@@ -395,7 +408,7 @@ function registerIpcHandlers(): void {
     if (options?.customLocation && mainWindow) {
       const result = await dialog.showSaveDialog(mainWindow, {
         title: 'เลือกตำแหน่งบันทึกไฟล์สำรองฐานข้อมูล',
-        defaultPath: `teacher-timetable-backup-${new Date().toISOString().slice(0, 10)}.db`,
+        defaultPath: `teacher-timetable-backup-${localDateIso()}.db`,
         filters: [{ name: 'SQLite Database', extensions: ['db'] }],
       });
       if (result.canceled || !result.filePath) {
@@ -426,9 +439,10 @@ function registerIpcHandlers(): void {
   });
 
   handleIpc('backup:delete', (filePath: string) => {
-    const backupDir = path.join(app.getPath('userData'), 'backups');
+    const backupDir = path.resolve(app.getPath('userData'), 'backups');
     const resolved = path.resolve(filePath);
-    if (!resolved.startsWith(path.resolve(backupDir))) {
+    const rel = path.relative(backupDir, resolved);
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
       throw new Error('ไม่อนุญาตให้ลบไฟล์นอกโฟลเดอร์สำรองข้อมูล');
     }
     if (fs.existsSync(resolved)) {
@@ -483,7 +497,11 @@ async function createMainWindow(): Promise<void> {
   });
 
   mainWindow.once('ready-to-show', () => {
-    mainWindow?.show();
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+  });
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
   });
 
   // Block external navigation inside the app window
@@ -520,7 +538,7 @@ if (!gotTheLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (mainWindow) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
     }
@@ -528,6 +546,9 @@ if (!gotTheLock) {
 
   app.whenReady().then(async () => {
     try {
+      if (process.platform === 'win32') {
+        app.setAppUserModelId('th.school.teacher-timetable');
+      }
       initConfigStore(app.getPath('userData'));
       await initDatabase(app.getPath('userData'));
       registerOfflineStaticProtocol();

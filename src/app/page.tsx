@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   LayoutDashboard,
   CalendarDays,
@@ -154,6 +154,8 @@ export default function TeacherTimetableApp() {
     currentVersion: '1.0.5',
   });
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+  const [updateNotifyOpen, setUpdateNotifyOpen] = useState(false);
+  const lastNotifiedUpdateKeyRef = useRef<string>('');
   const [postUpdateNotice, setPostUpdateNotice] = useState<{ type: 'success' | 'rollback'; text: string } | null>(null);
 
   // Toast notification
@@ -265,8 +267,28 @@ export default function TeacherTimetableApp() {
   useEffect(() => {
     loadAllData();
     if (typeof window !== 'undefined' && window.electronAPI) {
+      const triggerUpdateNotify = (status: UpdateStatus) => {
+        if (status.state === 'available' || status.state === 'downloaded') {
+          const key = `${status.state}:${status.availableVersion || 'new'}`;
+          if (lastNotifiedUpdateKeyRef.current !== key) {
+            lastNotifiedUpdateKeyRef.current = key;
+            setUpdateBannerDismissed(false);
+            setUpdateNotifyOpen(true);
+            notify(
+              status.state === 'downloaded'
+                ? `ดาวน์โหลดอัปเดต v${status.availableVersion} เสร็จแล้ว พร้อมติดตั้ง`
+                : `มีการอัปเดตเวอร์ชันใหม่ v${status.availableVersion}`,
+              'success'
+            );
+          }
+        }
+      };
+
       window.electronAPI.getUpdateStatus().then((res) => {
-        if (res.success && res.data) setUpdateStatus(res.data);
+        if (res.success && res.data) {
+          setUpdateStatus(res.data);
+          triggerUpdateNotify(res.data);
+        }
       });
       window.electronAPI.getAboutInfo().then((res) => {
         if (res.success && res.data) {
@@ -282,10 +304,7 @@ export default function TeacherTimetableApp() {
       });
       const unsub = window.electronAPI.onUpdateStatus((status) => {
         setUpdateStatus(status);
-        if (status.state === 'available') {
-          setUpdateBannerDismissed(false);
-          notify(`พบอัปเดตเวอร์ชันใหม่ v${status.availableVersion}`, 'success');
-        }
+        triggerUpdateNotify(status);
       });
       return unsub;
     }
@@ -542,18 +561,29 @@ export default function TeacherTimetableApp() {
                 {items.map((item) => {
                   const Icon = item.icon;
                   const active = activeTab === item.id;
-                  const showUpdateDot =
+                  const showUpdateBadge =
                     item.id === 'updates' &&
-                    (updateStatus.state === 'available' || updateStatus.state === 'downloaded');
+                    (updateStatus.state === 'available' ||
+                      updateStatus.state === 'downloading' ||
+                      updateStatus.state === 'downloaded');
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => setActiveTab(item.id)}
-                      title={item.label}
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        if (item.id === 'updates') setUpdateNotifyOpen(false);
+                      }}
+                      title={
+                        showUpdateBadge
+                          ? `มีอัปเดตใหม่ v${updateStatus.availableVersion || ''}`
+                          : item.label
+                      }
                       className={`relative flex w-full items-center rounded-[12px] text-[13px] font-medium transition-all duration-150 active:scale-[0.97] ${
                         sidebarCollapsed
-                          ? 'justify-center px-0 py-2'
+                          ? showUpdateBadge
+                            ? 'flex-col justify-center gap-0.5 px-0.5 py-1.5'
+                            : 'justify-center px-0 py-2'
                           : 'justify-between px-2.5 py-2'
                       } ${
                         active
@@ -561,25 +591,55 @@ export default function TeacherTimetableApp() {
                           : 'text-[var(--ios-label)]/85 hover:bg-[var(--ios-surface-3)]/55'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5">
+                      <span
+                        className={`flex items-center ${
+                          sidebarCollapsed && showUpdateBadge ? 'flex-col gap-0.5' : 'gap-2.5'
+                        }`}
+                      >
                         <span
-                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] transition-colors"
+                          className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] transition-colors"
                           style={{
                             backgroundColor: active ? 'rgba(255,255,255,0.22)' : item.iosColor,
                             color: '#ffffff',
                           }}
                         >
-                          <Icon className="h-3.5 w-3.5" />
+                          <Icon
+                            className={`h-3.5 w-3.5 ${
+                              updateStatus.state === 'downloading' && item.id === 'updates'
+                                ? 'animate-spin'
+                                : ''
+                            }`}
+                          />
+                          {showUpdateBadge && sidebarCollapsed && (
+                            <span className="absolute -right-1 -top-1 flex h-2.5 w-2.5">
+                              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#FF3B30] opacity-75" />
+                              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#FF3B30] ring-1 ring-white" />
+                            </span>
+                          )}
                         </span>
+                        {sidebarCollapsed && showUpdateBadge && (
+                          <span
+                            className={`text-[9.5px] font-bold leading-none ${
+                              active ? 'text-white' : 'text-[var(--ios-blue)]'
+                            }`}
+                          >
+                            อัปเดต
+                          </span>
+                        )}
                         {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                       </span>
-                      {showUpdateDot && (
+                      {showUpdateBadge && !sidebarCollapsed && (
                         <span
-                          className={`h-2.5 w-2.5 rounded-full bg-[var(--ios-green)] ring-2 ring-white ${
-                            sidebarCollapsed ? 'absolute right-2 top-1.5' : ''
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            active
+                              ? 'bg-white/25 text-white'
+                              : 'bg-[#FF3B30] text-white shadow-xs'
                           }`}
-                          title="มีเวอร์ชันใหม่"
-                        />
+                          title={`มีอัปเดตเวอร์ชันใหม่ v${updateStatus.availableVersion || ''}`}
+                        >
+                          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                          อัปเดต
+                        </span>
                       )}
                     </button>
                   );
@@ -1024,6 +1084,66 @@ export default function TeacherTimetableApp() {
         </>
       )}
       </div>
+
+      {/* iOS Floating Update Notification Popup */}
+      {updateNotifyOpen &&
+        (updateStatus.state === 'available' || updateStatus.state === 'downloaded') && (
+          <div
+            className="no-print fixed right-5 top-14 z-50 w-80 overflow-hidden rounded-[20px] border p-3.5 shadow-[0_18px_48px_rgba(0,0,0,0.28)] backdrop-blur-2xl"
+            style={{
+              background: 'var(--ios-glass)',
+              borderColor: 'var(--ios-border)',
+            }}
+          >
+            <div className="flex items-start gap-3">
+              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[#007AFF] text-white shadow-sm">
+                <RefreshCw className="h-5 w-5" />
+                <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[#FF3B30] ring-2 ring-white" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold" style={{ color: 'var(--ios-label)' }}>
+                    มีการอัปเดตเวอร์ชันใหม่
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setUpdateNotifyOpen(false)}
+                    className="rounded-full p-0.5 opacity-60 transition hover:opacity-100"
+                    style={{ color: 'var(--ios-label-2)' }}
+                    title="ปิดการแจ้งเตือน"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <p className="mt-0.5 text-[11.5px] leading-snug" style={{ color: 'var(--ios-label-2)' }}>
+                  {updateStatus.state === 'downloaded'
+                    ? `ดาวน์โหลดเวอร์ชัน v${updateStatus.availableVersion} เสร็จแล้ว พร้อมติดตั้งทันที`
+                    : `เวอร์ชัน v${updateStatus.availableVersion} พร้อมให้ดาวน์โหลดและอัปเดตแล้ว`}
+                </p>
+                <div className="mt-2.5 flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    className="h-7 rounded-full bg-[#007AFF] px-3 text-[11px] font-semibold text-white hover:bg-[#0066D6]"
+                    onClick={() => {
+                      setUpdateNotifyOpen(false);
+                      setActiveTab('updates');
+                    }}
+                  >
+                    อัปเดตเลย
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 rounded-full px-2.5 text-[11px]"
+                    onClick={() => setUpdateNotifyOpen(false)}
+                  >
+                    ไว้ทีหลัง
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
       {/* iOS Dynamic Island Floating Toast */}
       {toast && (

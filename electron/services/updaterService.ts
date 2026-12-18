@@ -1,4 +1,4 @@
-import { app, BrowserWindow, net } from 'electron';
+import { app, BrowserWindow, net, Notification } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { spawn } from 'child_process';
 import fs from 'fs';
@@ -67,6 +67,16 @@ export interface AboutProgramInfo {
 }
 
 const LOCAL_CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.2.5',
+    build: 125,
+    release_date: '2026-12-18',
+    changes: [
+      'แสดงข้อความ "อัปเดต" พร้อมจุดแจ้งเตือนบนปุ่มอัปเดตในแถบเมนูด้านซ้ายทั้งโหมดย่อและโหมดขยายเมื่อมีเวอร์ชันใหม่',
+      'เพิ่มการ์ดแจ้งเตือนลอยสไตล์ iOS (พร้อมปุ่มอัปเดตเลย/ไว้ทีหลัง) และการแจ้งเตือนระดับ Windows (Native OS Notification) เมื่อตรวจพบอัปเดต',
+      'ปรับปรุงความปลอดภัยและเสถียรภาพใน Electron Main Process (ตั้งค่า Windows AppUserModelId, ป้องกัน destroyed window, ตรวจพาธลบไฟล์สำรอง/Static Protocol และใช้วันที่ท้องถิ่นในชื่อไฟล์ส่งออก)',
+    ],
+  },
   {
     version: '1.2.4',
     build: 124,
@@ -209,6 +219,34 @@ let latestServerMeta: ServerVersionMetadata | null = null;
 let cachedChangelog: ChangelogEntry[] = [...LOCAL_CHANGELOG];
 let activeDownloader: ResumableFileDownloader | null = null;
 let downloadedZipPath = '';
+let lastOsNotifiedKey = '';
+
+function notifyOsUpdateAvailable(status: UpdaterStatusPayload) {
+  if (status.state !== 'available' && status.state !== 'downloaded') return;
+  const key = `${status.state}:${status.availableVersion || 'new'}`;
+  if (lastOsNotifiedKey === key) return;
+  lastOsNotifiedKey = key;
+
+  try {
+    if (!Notification.isSupported()) return;
+    const notif = new Notification({
+      title: 'Teacher Timetable — มีการอัปเดตใหม่',
+      body:
+        status.state === 'downloaded'
+          ? `ดาวน์โหลดเวอร์ชัน v${status.availableVersion} เสร็จแล้ว คลิกเพื่อติดตั้ง`
+          : `พบเวอร์ชันใหม่ v${status.availableVersion} พร้อมให้ดาวน์โหลดแล้ว`,
+    });
+    notif.on('click', () => {
+      if (mainWindowRef && !mainWindowRef.isDestroyed()) {
+        if (mainWindowRef.isMinimized()) mainWindowRef.restore();
+        mainWindowRef.focus();
+      }
+    });
+    notif.show();
+  } catch {
+    // Ignore OS notification errors in headless/test environments
+  }
+}
 
 function broadcastStatus(next: Partial<UpdaterStatusPayload>): UpdaterStatusPayload {
   currentStatus = {
@@ -219,6 +257,7 @@ function broadcastStatus(next: Partial<UpdaterStatusPayload>): UpdaterStatusPayl
   if (mainWindowRef && !mainWindowRef.isDestroyed()) {
     mainWindowRef.webContents.send('updater:status', currentStatus);
   }
+  notifyOsUpdateAvailable(currentStatus);
   return currentStatus;
 }
 
