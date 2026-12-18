@@ -68,6 +68,14 @@ export interface AboutProgramInfo {
 
 const LOCAL_CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.1.0',
+    build: 110,
+    release_date: '2026-12-18',
+    changes: [
+      'ปรับโฉมดีไซน์ UX/UI ทั้งโปรแกรมเป็นธีม Apple iOS (Frosted Glass Sidebar & Top Bar, iOS Colored App Icons, Inset Cards, Dynamic Island Toast)',
+    ],
+  },
+  {
     version: '1.0.9',
     build: 109,
     release_date: '2026-12-17',

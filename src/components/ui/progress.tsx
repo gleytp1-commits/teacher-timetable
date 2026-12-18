@@ -10,11 +10,11 @@ export function Progress({ value = 0, className, indicatorClassName, ...props }:
   const clamped = Math.max(0, Math.min(100, value));
   return (
     <div
-      className={cn('relative h-2.5 w-full overflow-hidden rounded-full bg-secondary', className)}
+      className={cn('relative h-2 w-full overflow-hidden rounded-full bg-[#E5E5EA]', className)}
       {...props}
     >
       <div
-        className={cn('h-full bg-primary transition-all duration-300', indicatorClassName)}
+        className={cn('h-full rounded-full bg-[#007AFF] transition-all duration-300 ease-out', indicatorClassName)}
         style={{ width: `${clamped}%` }}
       />
     </div>

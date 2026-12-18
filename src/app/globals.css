@@ -36,26 +36,27 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222.2 84% 4.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    /* Apple iOS 18 System Palette */
+    --background: 240 20% 96%;          /* #F2F2F7 iOS System Grouped Background */
+    --foreground: 240 6% 10%;           /* #1C1C1E iOS Primary Label */
+    --card: 0 0% 100%;                  /* #FFFFFF iOS Secondary Grouped Surface */
+    --card-foreground: 240 6% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 94%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
-    --radius: 0.5rem;
+    --popover-foreground: 240 6% 10%;
+    --primary: 211 100% 50%;            /* #007AFF iOS System Blue */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 12% 93%;           /* #E5E5EA iOS System Gray 5 */
+    --secondary-foreground: 240 6% 14%;
+    --muted: 240 14% 94%;               /* #EFEFF4 */
+    --muted-foreground: 240 4% 46%;     /* #6E6E73 iOS Secondary Label */
+    --accent: 211 100% 96%;
+    --accent-foreground: 211 100% 42%;
+    --destructive: 4 100% 59%;          /* #FF3B30 iOS System Red */
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 8% 88%;               /* Hairline separator */
+    --input: 240 8% 88%;
+    --ring: 211 100% 50%;
+    --radius: 0.875rem;
   }
 }
 
@@ -64,9 +65,41 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground antialiased;
-    font-family: "Segoe UI", "Sarabun", Tahoma, sans-serif;
+    background-color: #f2f2f7;
+    color: #1c1c1e;
+    @apply antialiased selection:bg-[#007AFF]/20 selection:text-[#007AFF];
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Sarabun", "Segoe UI", sans-serif;
+    letter-spacing: -0.01em;
   }
+}
+
+/* iOS Vibrancy & Translucent Glass Surfaces */
+.ios-glass {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+}
+
+.ios-glass-bar {
+  background: rgba(242, 242, 247, 0.8);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+}
+
+/* Refined iOS-style thin scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(60, 60, 67, 0.22);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(60, 60, 67, 0.36);
 }
 
 /* Clean print / PDF layout */
