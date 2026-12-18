@@ -68,6 +68,16 @@ export interface AboutProgramInfo {
 
 const LOCAL_CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.3',
+    build: 123,
+    release_date: '2026-12-18',
+    changes: [
+      'ออกแบบหน้า Dashboard ใหม่สไตล์ Apple iOS 18 Bento Grid รองรับทั้ง Dark Mode และ Light Mode',
+      'เพิ่มวงแหวนความคืบหน้าตารางสอน (Completion Ring), กราฟแท่งการกระจายคาบสอนรายวัน, รายการตารางสอนวันนี้ และเมนูด่วนสไตล์ Control Center',
+      'ปรับโฉมสรุปภาระงานสอนครูพร้อมปุ่มกรองครูที่สอนเกินเกณฑ์และอวาตาร์ประจำตัว',
+    ],
+  },
+  {
     version: '1.2.2',
     build: 122,
     release_date: '2026-12-18',
