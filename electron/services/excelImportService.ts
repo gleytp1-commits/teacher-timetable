@@ -61,11 +61,11 @@ export async function generateImportTemplateExcel(outputPath: string): Promise<{
   const shSubjects = wb.addWorksheet('รายวิชา');
   styleHeader(
     shSubjects,
-    ['รหัสวิชา', 'ชื่อรายวิชา', 'ชื่อย่อ', 'กลุ่มสาระการเรียนรู้', 'หน่วยกิต', 'คาบ/สัปดาห์', 'คาบต่อครั้ง', 'วิชาหนัก (ใช่/ไม่ใช่)'],
-    [14, 26, 14, 24, 12, 14, 14, 20]
+    ['รหัสวิชา (เว้นว่างได้)', 'ชื่อรายวิชา', 'ชื่อย่อ', 'กลุ่มสาระการเรียนรู้', 'หน่วยกิต', 'คาบ/สัปดาห์', 'คาบต่อครั้ง', 'วิชาหนัก (ใช่/ไม่ใช่)', 'ระดับชั้น'],
+    [18, 26, 14, 24, 12, 14, 14, 20, 22]
   );
-  shSubjects.addRow(['ค31101', 'คณิตศาสตร์พื้นฐาน ม.4', 'คณิต ม.4', 'คณิตศาสตร์', 1.5, 3, 1, 'ใช่']);
-  shSubjects.addRow(['ท31101', 'ภาษาไทยพื้นฐาน ม.4', 'ไทย ม.4', 'ภาษาไทย', 1.0, 2, 1, 'ไม่ใช่']);
+  shSubjects.addRow(['ค31101', 'คณิตศาสตร์พื้นฐาน ม.4', 'คณิต ม.4', 'คณิตศาสตร์', 1.5, 3, 1, 'ใช่', 'มัธยมศึกษาปีที่ 4']);
+  shSubjects.addRow(['ท31101', 'ภาษาไทยพื้นฐาน ม.4', 'ไทย ม.4', 'ภาษาไทย', 1.0, 2, 1, 'ไม่ใช่', 'มัธยมศึกษาปีที่ 4']);
 
   // Sheet 3: ห้องเรียน
   const shClassrooms = wb.addWorksheet('ห้องเรียน');
@@ -172,7 +172,7 @@ export async function importSchoolDataFromExcel(
     if (shSubjects) {
       shSubjects.eachRow((row, rowNum) => {
         if (rowNum === 1) return;
-        const code = cellStr(row.getCell(1).value);
+        const rawCode = cellStr(row.getCell(1).value);
         const name = cellStr(row.getCell(2).value);
         const shortName = cellStr(row.getCell(3).value) || name.slice(0, 12);
         const department = cellStr(row.getCell(4).value) || 'ทั่วไป';
@@ -181,17 +181,32 @@ export async function importSchoolDataFromExcel(
         const periodsPerSession = Math.max(1, Math.min(6, Math.round(cellNum(row.getCell(7).value, 1))));
         const heavyRaw = cellStr(row.getCell(8).value).toLowerCase();
         const isHeavy = heavyRaw === 'ใช่' || heavyRaw === 'true' || heavyRaw === '1' || heavyRaw === 'yes';
+        const gradeLevel = cellStr(row.getCell(9).value);
 
-        if (!code && !name) return;
-        if (!code || !name) {
-          summary.warnings.push(`ชีตรายวิชา แถว ${rowNum}: ข้อมูลรหัสวิชา/ชื่อวิชาไม่ครบ ข้ามรายการนี้`);
+        if (!rawCode && !name) return;
+        if (!name) {
+          summary.warnings.push(`ชีตรายวิชา แถว ${rowNum}: ไม่ได้ระบุชื่อรายวิชา ข้ามรายการนี้`);
           return;
         }
+        const code =
+          rawCode ||
+          `SUB-${Date.now().toString(36).toUpperCase()}-${rowNum.toString().padStart(3, '0')}`;
 
-        const existing = db.select().from(subjects).where(eq(subjects.code, code)).get();
+        const existing = rawCode
+          ? db.select().from(subjects).where(eq(subjects.code, code)).get()
+          : undefined;
         if (existing) {
           db.update(subjects)
-            .set({ name, shortName, department, credits, periodsPerWeek, periodsPerSession, isHeavy })
+            .set({
+              name,
+              shortName,
+              gradeLevel: gradeLevel || existing.gradeLevel,
+              department,
+              credits,
+              periodsPerWeek,
+              periodsPerSession,
+              isHeavy,
+            })
             .where(eq(subjects.id, existing.id))
             .run();
           summary.subjectsUpdated += 1;
@@ -202,6 +217,7 @@ export async function importSchoolDataFromExcel(
               code,
               name,
               shortName,
+              gradeLevel,
               department,
               credits,
               periodsPerWeek,

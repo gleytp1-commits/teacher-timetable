@@ -114,23 +114,37 @@ export function BulkExportModule({
   } | null>(null);
 
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const initializedTeachersRef = useRef(teachers.length > 0);
+  const initializedClassesRef = useRef(classrooms.length > 0);
 
-  // Sync new teachers if list was initially empty
+  // Initialize selection once when data first loads, and prune deleted IDs without overriding manual Deselect All
   useEffect(() => {
+    const validIds = new Set(teachers.map((t) => t.id));
     setSelectedIds((prev) => {
-      if (prev.size === 0 && teachers.length > 0) {
+      if (!initializedTeachersRef.current && teachers.length > 0) {
+        initializedTeachersRef.current = true;
         return new Set(teachers.map((t) => t.id));
       }
-      return prev;
+      const next = new Set<number>();
+      prev.forEach((id) => {
+        if (validIds.has(id)) next.add(id);
+      });
+      return next.size === prev.size ? prev : next;
     });
   }, [teachers]);
 
   useEffect(() => {
+    const validIds = new Set(classrooms.map((c) => c.id));
     setSelectedClassIds((prev) => {
-      if (prev.size === 0 && classrooms.length > 0) {
+      if (!initializedClassesRef.current && classrooms.length > 0) {
+        initializedClassesRef.current = true;
         return new Set(classrooms.map((c) => c.id));
       }
-      return prev;
+      const next = new Set<number>();
+      prev.forEach((id) => {
+        if (validIds.has(id)) next.add(id);
+      });
+      return next.size === prev.size ? prev : next;
     });
   }, [classrooms]);
 

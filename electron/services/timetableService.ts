@@ -152,6 +152,10 @@ export function getTeachers() {
 
 export function createTeacher(raw: unknown) {
   const data = teacherSchema.parse(raw);
+  const existing = getDb().select().from(teachers).where(eq(teachers.code, data.code)).get();
+  if (existing) {
+    throw new Error(`มีรหัสครู "${data.code}" อยู่ในระบบแล้ว กรุณาใช้รหัสอื่น`);
+  }
   const now = new Date().toISOString();
   const created = getDb()
     .insert(teachers)
@@ -170,6 +174,16 @@ export function createTeacher(raw: unknown) {
 
 export function updateTeacher(id: number, raw: unknown) {
   const data = teacherSchema.partial().parse(raw);
+  if (data.code) {
+    const dup = getDb()
+      .select()
+      .from(teachers)
+      .where(and(eq(teachers.code, data.code), ne(teachers.id, id)))
+      .get();
+    if (dup) {
+      throw new Error(`มีรหัสครู "${data.code}" อยู่ในระบบแล้ว กรุณาใช้รหัสอื่น`);
+    }
+  }
   const dbPatch: Record<string, unknown> = { ...data };
   if (data.qualifiedSubjectIds !== undefined) {
     dbPatch.qualifiedSubjectIds = JSON.stringify(data.qualifiedSubjectIds);
@@ -203,6 +217,10 @@ export function createSubject(raw: unknown) {
       : `SUB-${Date.now().toString(36).toUpperCase()}-${Math.floor(Math.random() * 1000)
           .toString()
           .padStart(3, '0')}`;
+  const existing = getDb().select().from(subjects).where(eq(subjects.code, resolvedCode)).get();
+  if (existing) {
+    throw new Error(`มีรหัสวิชา "${resolvedCode}" อยู่ในระบบแล้ว`);
+  }
   const now = new Date().toISOString();
   const created = getDb()
     .insert(subjects)
@@ -217,6 +235,15 @@ export function updateSubject(id: number, raw: unknown) {
   const data = subjectSchema.partial().parse(raw);
   if (data.code !== undefined && data.code.trim() === '') {
     delete data.code;
+  } else if (data.code) {
+    const dup = getDb()
+      .select()
+      .from(subjects)
+      .where(and(eq(subjects.code, data.code), ne(subjects.id, id)))
+      .get();
+    if (dup) {
+      throw new Error(`มีรหัสวิชา "${data.code}" อยู่ในระบบแล้ว`);
+    }
   }
   const updated = getDb().update(subjects).set(data).where(eq(subjects.id, id)).returning().get();
   persistDatabase();
@@ -251,6 +278,16 @@ export function createClassroom(raw: unknown) {
 
 export function updateClassroom(id: number, raw: unknown) {
   const data = classroomSchema.partial().parse(raw);
+  if (data.name) {
+    const dup = getDb()
+      .select()
+      .from(classrooms)
+      .where(and(eq(classrooms.name, data.name), ne(classrooms.id, id)))
+      .get();
+    if (dup) {
+      throw new Error(`มีห้องเรียนชื่อ "${data.name}" อยู่ในระบบแล้ว`);
+    }
+  }
   const updated = getDb().update(classrooms).set(data).where(eq(classrooms.id, id)).returning().get();
   persistDatabase();
   return updated;
@@ -266,8 +303,19 @@ export function getTimeSlots() {
   return getDb().select().from(timeSlots).orderBy(asc(timeSlots.sortOrder), asc(timeSlots.startTime)).all();
 }
 
+function assertValidTimeRange(startTime: string, endTime: string) {
+  const toMin = (t: string) => {
+    const [h, m] = t.split(':').map(Number);
+    return h * 60 + m;
+  };
+  if (toMin(startTime) >= toMin(endTime)) {
+    throw new Error(`เวลาเริ่มต้น (${startTime}) ต้องน้อยกว่าเวลาสิ้นสุด (${endTime})`);
+  }
+}
+
 export function createTimeSlot(raw: unknown) {
   const data = timeSlotSchema.parse(raw);
+  assertValidTimeRange(data.startTime, data.endTime);
   const created = getDb().insert(timeSlots).values(data).returning().get();
   persistDatabase();
   return created;
@@ -275,6 +323,11 @@ export function createTimeSlot(raw: unknown) {
 
 export function updateTimeSlot(id: number, raw: unknown) {
   const data = timeSlotSchema.partial().parse(raw);
+  const existing = getDb().select().from(timeSlots).where(eq(timeSlots.id, id)).get();
+  if (!existing) throw new Error('ไม่พบคาบเรียนที่ระบุ');
+  const nextStart = data.startTime ?? existing.startTime;
+  const nextEnd = data.endTime ?? existing.endTime;
+  assertValidTimeRange(nextStart, nextEnd);
   const updated = getDb().update(timeSlots).set(data).where(eq(timeSlots.id, id)).returning().get();
   persistDatabase();
   return updated;
@@ -299,9 +352,14 @@ export function createAcademicYear(raw: { year: string; isActive?: boolean }) {
     .parse(raw);
 
   const db = getDb();
+  const existingYear = db.select().from(academicYears).where(eq(academicYears.year, parsed.year)).get();
+  if (existingYear) {
+    throw new Error(`มีปีการศึกษา ${parsed.year} อยู่ในระบบแล้ว`);
+  }
   const now = new Date().toISOString();
   if (parsed.isActive) {
     db.update(academicYears).set({ isActive: false }).run();
+    db.update(semesters).set({ isActive: false }).run();
   }
   const created = db
     .insert(academicYears)
@@ -350,7 +408,24 @@ export function setActiveAcademicYear(id: number) {
 }
 
 export function deleteAcademicYear(id: number) {
-  getDb().delete(academicYears).where(eq(academicYears.id, id)).run();
+  const db = getDb();
+  db.delete(academicYears).where(eq(academicYears.id, id)).run();
+  // Ensure there is always an active academic year & semester if any remain
+  const remainingYears = db.select().from(academicYears).orderBy(desc(academicYears.year)).all();
+  if (remainingYears.length > 0 && !remainingYears.some((y) => y.isActive)) {
+    const fallbackYear = remainingYears[0];
+    db.update(academicYears).set({ isActive: true }).where(eq(academicYears.id, fallbackYear.id)).run();
+    const sems = db
+      .select()
+      .from(semesters)
+      .where(eq(semesters.academicYearId, fallbackYear.id))
+      .orderBy(asc(semesters.termNumber))
+      .all();
+    if (sems.length > 0) {
+      db.update(semesters).set({ isActive: false }).run();
+      db.update(semesters).set({ isActive: true }).where(eq(semesters.id, sems[0].id)).run();
+    }
+  }
   persistDatabase();
 }
 

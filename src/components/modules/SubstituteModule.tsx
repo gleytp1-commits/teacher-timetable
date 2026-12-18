@@ -36,7 +36,13 @@ interface SubstituteModuleProps {
 
 export function SubstituteModule({ activeYear, activeSemester, teachers, onNotify }: SubstituteModuleProps) {
   const [absentTeacherId, setAbsentTeacherId] = useState<string>(teachers[0] ? String(teachers[0].id) : '');
-  const [dateIso, setDateIso] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [dateIso, setDateIso] = useState<string>(() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  });
   const [reason, setReason] = useState<string>('ลาป่วย / ไปราชการ');
   const [loading, setLoading] = useState(false);
   const [dayOfWeek, setDayOfWeek] = useState<number>(1);

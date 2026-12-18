@@ -159,7 +159,7 @@ export function TimetableModule({
   onPrint,
   onOpenAutoGenerator,
 }: TimetableModuleProps) {
-  const [viewMode, setViewMode] = useState<'classroom' | 'teacher' | 'all'>('classroom');
+  const [viewMode, setViewMode] = useState<'classroom' | 'teacher' | 'all'>('teacher');
   const [selectedClassroomId, setSelectedClassroomId] = useState<string>(
     classrooms[0]?.id ? String(classrooms[0].id) : ''
   );
@@ -214,7 +214,7 @@ export function TimetableModule({
   const [schoolReport, setSchoolReport] = useState<SchoolConflictReport | null>(null);
   const [scanningSchool, setScanningSchool] = useState(false);
 
-  // Track Ctrl key for Copy-on-Drag
+  // Track Ctrl key for Copy-on-Drag (and reset cleanly on window blur)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Control') ctrlPressedRef.current = true;
@@ -222,11 +222,16 @@ export function TimetableModule({
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.key === 'Control') ctrlPressedRef.current = false;
     };
+    const onBlur = () => {
+      ctrlPressedRef.current = false;
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, []);
 
@@ -237,8 +242,17 @@ export function TimetableModule({
   );
 
   const effectiveClassroomId =
-    selectedClassroomId || (classrooms[0]?.id ? String(classrooms[0].id) : '');
-  const effectiveTeacherId = selectedTeacherId || (teachers[0]?.id ? String(teachers[0].id) : '');
+    selectedClassroomId && classrooms.some((c) => String(c.id) === selectedClassroomId)
+      ? selectedClassroomId
+      : classrooms[0]?.id
+        ? String(classrooms[0].id)
+        : '';
+  const effectiveTeacherId =
+    selectedTeacherId && teachers.some((t) => String(t.id) === selectedTeacherId)
+      ? selectedTeacherId
+      : teachers[0]?.id
+        ? String(teachers[0].id)
+        : '';
 
   const workingDays = useMemo(() => {
     const ids = settings.workingDays?.length ? settings.workingDays : [1, 2, 3, 4, 5];
@@ -338,7 +352,7 @@ export function TimetableModule({
         }
 
         const teacherId = resolveTeacherForSubject(activeDrag.subject, activeDrag.assignedTeacherId);
-        const classroomId = Number(effectiveClassroomId || classrooms[0]?.id || 0);
+        const classroomId = Number(activeDrag.targetClassroomId || effectiveClassroomId || classrooms[0]?.id || 0);
         const cls = classroomById.get(classroomId);
         if (!teacherId || !cls) return { status: 'blocked', reason: 'ข้อมูลครูหรือห้องเรียนไม่ครบ' };
 
@@ -560,7 +574,10 @@ export function TimetableModule({
       // 2. Dropped from Subject Library -> Add 1..N consecutive periods atomically
       if (dragged.source === 'library') {
         const teacherId = resolveTeacherForSubject(dragged.subject, dragged.assignedTeacherId);
-        const classroomId = Number(effectiveClassroomId || classrooms[0]?.id || 0);
+        const classroomId = Number(dragged.targetClassroomId || effectiveClassroomId || classrooms[0]?.id || 0);
+        const targetClassLabel = dragged.targetClassroomName
+          ? ` ${dragged.targetClassroomName}`
+          : '';
         if (!teacherId || !classroomId) {
           throw new Error('กรุณาเพิ่มข้อมูลครูผู้สอนและห้องเรียนก่อนจัดตาราง');
         }
@@ -573,7 +590,7 @@ export function TimetableModule({
         const remainingAllowed = Math.max(0, requiredPeriods - alreadyScheduled);
         if (remainingAllowed <= 0) {
           throw new Error(
-            `วิชา ${dragged.subject.name} จัดครบ ${requiredPeriods} คาบ/สัปดาห์แล้ว ไม่สามารถวางเกินได้`
+            `วิชา ${dragged.subject.name}${targetClassLabel} จัดครบ ${requiredPeriods} คาบ/สัปดาห์แล้ว ไม่สามารถวางเกินได้`
           );
         }
 
@@ -601,12 +618,12 @@ export function TimetableModule({
           kind: 'add',
           createdIds: created.map((c) => c.id),
           payloads,
-          label: `เพิ่ม ${dragged.subject.name} (${created.length} คาบ)`,
+          label: `เพิ่ม ${dragged.subject.name}${targetClassLabel} (${created.length} คาบ)`,
         });
         clearConflictHighlights();
         await onRefresh();
         markSaved();
-        onNotify(`บันทึก ${dragged.subject.name} (${created.length} คาบ) ลง SQLite แล้ว`, 'success');
+        onNotify(`บันทึก ${dragged.subject.name}${targetClassLabel} (${created.length} คาบ) ลง SQLite แล้ว`, 'success');
         return;
       }
 
@@ -1030,8 +1047,8 @@ export function TimetableModule({
               <div className="inline-flex rounded-xl bg-slate-100/90 p-1">
                 {(
                   [
-                    { id: 'classroom', label: 'ห้องเรียน', icon: GraduationCap },
                     { id: 'teacher', label: 'ครูผู้สอน', icon: User },
+                    { id: 'classroom', label: 'ห้องเรียน', icon: GraduationCap },
                     { id: 'all', label: 'ทั้งหมด', icon: CalendarDays },
                   ] as const
                 ).map((tab) => {
@@ -1267,6 +1284,8 @@ export function TimetableModule({
             <SubjectLibrarySidebar
               subjects={subjects}
               teachers={teachers}
+              classrooms={classrooms}
+              allEntries={entries}
               entriesForActiveView={filteredEntries}
               viewMode={viewMode}
               activeGradeLevel={
@@ -1484,14 +1503,21 @@ export function TimetableModule({
             style={{ borderLeftWidth: '5px', borderLeftColor: activeDrag.subject.color }}
           >
             <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-bold text-slate-900">{activeDrag.subject.name}</p>
+              <p className="truncate text-xs font-bold text-slate-900">
+                {activeDrag.subject.name}
+                {activeDrag.targetClassroomName ? ` ${activeDrag.targetClassroomName}` : ''}
+              </p>
               <div className="mt-0.5 flex items-center justify-between text-[10.5px]">
                 <span className="truncate font-semibold" style={{ color: activeDrag.subject.color }}>
-                  {activeDrag.subject.gradeLevel ||
-                    (viewMode === 'classroom'
-                      ? classrooms.find((c) => String(c.id) === String(effectiveClassroomId))?.gradeLevel
-                      : undefined) ||
-                    'ทุกระดับชั้น'}
+                  {activeDrag.targetClassroomName
+                    ? classrooms.find((c) => c.id === activeDrag.targetClassroomId)?.gradeLevel ||
+                      activeDrag.subject.gradeLevel ||
+                      activeDrag.targetClassroomName
+                    : activeDrag.subject.gradeLevel ||
+                      (viewMode === 'classroom'
+                        ? classrooms.find((c) => String(c.id) === String(effectiveClassroomId))?.gradeLevel
+                        : undefined) ||
+                      'ทุกระดับชั้น'}
                 </span>
                 <span className="rounded bg-blue-50 px-1.5 py-0.2 font-bold text-blue-700">
                   {activeDrag.spanCount} คาบ

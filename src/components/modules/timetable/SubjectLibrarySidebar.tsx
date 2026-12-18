@@ -11,23 +11,53 @@ import {
   CheckCircle2,
   UserCheck,
   Filter,
+  GraduationCap,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
-import type { Subject, Teacher, TimetableEntry } from '@/types/timetable';
+import type { Classroom, Subject, Teacher, TimetableEntry } from '@/types/timetable';
 
 export interface LibraryDragData {
   source: 'library';
   subject: Subject;
   spanCount: number;
   assignedTeacherId: number | null;
+  targetClassroomId?: number | null;
+  targetClassroomName?: string;
+}
+
+interface LibraryCardItem {
+  key: string;
+  subject: Subject;
+  classroom?: Classroom;
+  displayTitle: string;
+  displaySubtitle: string;
+  scheduledCount: number;
+}
+
+function normalizeGradeToken(raw: string | undefined): string {
+  if (!raw) return '';
+  const s = raw.trim().toLowerCase().replace(/\s+/g, '');
+  const mPrimary = s.match(/(?:ประถมศึกษาปีที่|ป\.?)(\d+)/);
+  if (mPrimary) return `ป.${mPrimary[1]}`;
+  const mSecondary = s.match(/(?:มัธยมศึกษาปีที่|ม\.?)(\d+)/);
+  if (mSecondary) return `ม.${mSecondary[1]}`;
+  const mKindergarten = s.match(/(?:อนุบาลปีที่|อนุบาล|อ\.?)(\d+)/);
+  if (mKindergarten) return `อ.${mKindergarten[1]}`;
+  return s;
+}
+
+function classroomMatchesSubjectGrade(classroom: Classroom, subject: Subject): boolean {
+  const subGrade = normalizeGradeToken(subject.gradeLevel);
+  if (!subGrade) return true;
+  const clsGrade = normalizeGradeToken(classroom.gradeLevel);
+  const clsNameGrade = normalizeGradeToken(classroom.name);
+  return clsGrade === subGrade || clsNameGrade === subGrade;
 }
 
 interface DraggableLibraryCardProps {
-  subject: Subject;
-  activeGradeLevel?: string;
-  scheduledCount: number;
+  item: LibraryCardItem;
   spanCount: number;
   assignedTeacherId: number | null;
   isFocused: boolean;
@@ -35,14 +65,13 @@ interface DraggableLibraryCardProps {
 }
 
 function DraggableLibraryCard({
-  subject,
-  activeGradeLevel,
-  scheduledCount,
+  item,
   spanCount,
   assignedTeacherId,
   isFocused,
   onToggleFocus,
 }: DraggableLibraryCardProps) {
+  const { subject, classroom, displayTitle, displaySubtitle, scheduledCount } = item;
   const required = Math.max(1, subject.periodsPerWeek);
   const remaining = Math.max(0, required - scheduledCount);
   const percent = Math.min(100, Math.round((scheduledCount / required) * 100));
@@ -55,17 +84,17 @@ function DraggableLibraryCard({
     subject,
     spanCount: effectiveSpan,
     assignedTeacherId,
+    targetClassroomId: classroom ? classroom.id : null,
+    targetClassroomName: classroom?.name,
   };
 
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-    id: `library-subject-${subject.id}`,
+    id: item.key,
     data: dragData,
     disabled: isComplete,
   });
 
-  const style = transform
-    ? { transform: CSS.Translate.toString(transform) }
-    : undefined;
+  const style = transform ? { transform: CSS.Translate.toString(transform) } : undefined;
 
   return (
     <div
@@ -76,8 +105,8 @@ function DraggableLibraryCard({
       onClick={() => onToggleFocus(subject.id)}
       title={
         isComplete
-          ? `วิชา ${subject.name} จัดครบ ${required} คาบแล้ว ไม่สามารถลากวางเพิ่มได้`
-          : `ลากเพื่อวาง ${effectiveSpan} คาบ (เหลือ ${remaining} คาบ)`
+          ? `${displayTitle} จัดครบ ${required} คาบแล้ว ไม่สามารถลากวางเพิ่มได้`
+          : `ลากเพื่อวาง ${displayTitle} (${effectiveSpan} คาบ • เหลือ ${remaining} คาบ)`
       }
       className={`group relative rounded-xl border p-2.5 transition-all select-none ${
         isComplete
@@ -97,14 +126,14 @@ function DraggableLibraryCard({
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-1">
             <span className="line-clamp-1 text-xs font-bold text-slate-900">
-              {subject.name}
+              {displayTitle}
             </span>
             <GripVertical className="h-3.5 w-3.5 shrink-0 text-slate-300 group-hover:text-slate-500" />
           </div>
 
           <div className="mt-0.5 flex items-center justify-between gap-2 text-[10.5px]">
             <span className="truncate font-semibold" style={{ color: subject.color }}>
-              {subject.gradeLevel || activeGradeLevel || 'ทุกระดับชั้น'}
+              {displaySubtitle}
             </span>
             <span className="truncate text-slate-400">{subject.department}</span>
           </div>
@@ -145,6 +174,8 @@ function DraggableLibraryCard({
 interface SubjectLibrarySidebarProps {
   subjects: Subject[];
   teachers: Teacher[];
+  classrooms: Classroom[];
+  allEntries: TimetableEntry[];
   entriesForActiveView: TimetableEntry[];
   viewMode: 'classroom' | 'teacher' | 'all';
   activeGradeLevel?: string;
@@ -159,6 +190,8 @@ interface SubjectLibrarySidebarProps {
 export function SubjectLibrarySidebar({
   subjects,
   teachers,
+  classrooms,
+  allEntries,
   entriesForActiveView,
   viewMode,
   activeGradeLevel,
@@ -171,6 +204,7 @@ export function SubjectLibrarySidebar({
 }: SubjectLibrarySidebarProps) {
   const [search, setSearch] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('ALL');
+  const [classroomFilter, setClassroomFilter] = useState('ALL');
   const [hideCompleted, setHideCompleted] = useState(true);
 
   const departments = useMemo(() => {
@@ -181,6 +215,7 @@ export function SubjectLibrarySidebar({
     return Array.from(set).sort();
   }, [subjects]);
 
+  // Scheduled count per (subjectId) in classroom/all views
   const scheduledCountBySubject = useMemo(() => {
     const map = new Map<number, number>();
     for (const e of entriesForActiveView) {
@@ -189,31 +224,94 @@ export function SubjectLibrarySidebar({
     return map;
   }, [entriesForActiveView]);
 
+  // Scheduled count per (subjectId, classroomId) across the whole school for Teacher View
+  const scheduledCountBySubjectClass = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of allEntries) {
+      const k = `${e.subjectId}:${e.classroomId}`;
+      map.set(k, (map.get(k) || 0) + 1);
+    }
+    return map;
+  }, [allEntries]);
+
+  // Build library items:
+  // - In 'teacher' view: split each subject by classroom (e.g., "คณิตศาสตร์ ม.1", "คณิตศาสตร์ ม.2")
+  // - In 'classroom'/'all' view: 1 card per subject
+  const allItems = useMemo<LibraryCardItem[]>(() => {
+    if (viewMode === 'teacher' && classrooms.length > 0) {
+      const list: LibraryCardItem[] = [];
+      for (const subject of subjects) {
+        const matched = classrooms.filter((c) => classroomMatchesSubjectGrade(c, subject));
+        const targetClasses = matched.length > 0 ? matched : classrooms;
+        for (const cls of targetClasses) {
+          const count = scheduledCountBySubjectClass.get(`${subject.id}:${cls.id}`) || 0;
+          list.push({
+            key: `library-subject-${subject.id}-class-${cls.id}`,
+            subject,
+            classroom: cls,
+            displayTitle: `${subject.name} ${cls.name}`,
+            displaySubtitle: cls.gradeLevel || subject.gradeLevel || cls.name,
+            scheduledCount: count,
+          });
+        }
+      }
+      return list;
+    }
+
+    return subjects.map((subject) => ({
+      key: `library-subject-${subject.id}`,
+      subject,
+      displayTitle: subject.name,
+      displaySubtitle: subject.gradeLevel || activeGradeLevel || 'ทุกระดับชั้น',
+      scheduledCount: scheduledCountBySubject.get(subject.id) || 0,
+    }));
+  }, [
+    viewMode,
+    classrooms,
+    subjects,
+    scheduledCountBySubjectClass,
+    scheduledCountBySubject,
+    activeGradeLevel,
+  ]);
+
   const completedCount = useMemo(
-    () => subjects.filter((s) => (scheduledCountBySubject.get(s.id) || 0) >= Math.max(1, s.periodsPerWeek)).length,
-    [subjects, scheduledCountBySubject]
+    () => allItems.filter((item) => item.scheduledCount >= Math.max(1, item.subject.periodsPerWeek)).length,
+    [allItems]
   );
 
-  const filteredSubjects = useMemo(() => {
+  const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return subjects.filter((s) => {
-      if (departmentFilter !== 'ALL' && s.department !== departmentFilter) return false;
-      const count = scheduledCountBySubject.get(s.id) || 0;
-      const required = Math.max(1, s.periodsPerWeek);
-      if (hideCompleted && count >= required) return false;
+    return allItems.filter((item) => {
+      if (departmentFilter !== 'ALL' && item.subject.department !== departmentFilter) return false;
+      if (
+        viewMode === 'teacher' &&
+        classroomFilter !== 'ALL' &&
+        String(item.classroom?.id || '') !== classroomFilter
+      ) {
+        return false;
+      }
+      const required = Math.max(1, item.subject.periodsPerWeek);
+      if (hideCompleted && item.scheduledCount >= required) return false;
       if (!q) return true;
-      return (
-        s.name.toLowerCase().includes(q) ||
-        (s.gradeLevel || '').toLowerCase().includes(q) ||
-        s.shortName.toLowerCase().includes(q) ||
-        s.code.toLowerCase().includes(q)
-      );
+      const haystack = [
+        item.displayTitle,
+        item.displaySubtitle,
+        item.subject.name,
+        item.subject.shortName,
+        item.subject.gradeLevel || '',
+        item.subject.code,
+        item.classroom?.name || '',
+        item.classroom?.gradeLevel || '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
     });
-  }, [subjects, search, departmentFilter, hideCompleted, scheduledCountBySubject]);
+  }, [allItems, search, departmentFilter, classroomFilter, viewMode, hideCompleted]);
 
-  const totalRequired = subjects.reduce((acc, s) => acc + Math.max(1, s.periodsPerWeek), 0);
-  const totalScheduled = subjects.reduce(
-    (acc, s) => acc + Math.min(Math.max(1, s.periodsPerWeek), scheduledCountBySubject.get(s.id) || 0),
+  const totalRequired = allItems.reduce((acc, item) => acc + Math.max(1, item.subject.periodsPerWeek), 0);
+  const totalScheduled = allItems.reduce(
+    (acc, item) => acc + Math.min(Math.max(1, item.subject.periodsPerWeek), item.scheduledCount),
     0
   );
 
@@ -224,28 +322,55 @@ export function SubjectLibrarySidebar({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <BookOpen className="h-4 w-4 text-blue-600" />
-            <h3 className="text-sm font-bold text-slate-900">คลังรายวิชา</h3>
+            <h3 className="text-sm font-bold text-slate-900">
+              {viewMode === 'teacher' ? 'คลังรายวิชาแยกชั้น' : 'คลังรายวิชา'}
+            </h3>
           </div>
           <span className="rounded-full bg-blue-100/80 px-2 py-0.5 text-[10px] font-bold text-blue-700">
             {totalScheduled}/{totalRequired} ชม.
           </span>
         </div>
         <p className="mt-0.5 text-[11px] text-slate-500">
-          ลากรายวิชาไปวางลงในช่องตารางได้ทันที
+          {viewMode === 'teacher'
+            ? 'ลากวิชาพร้อมชั้น (เช่น คณิตศาสตร์ ม.1) ลงตารางครู'
+            : 'ลากรายวิชาไปวางลงในช่องตารางได้ทันที'}
         </p>
       </div>
 
-      {/* Controls: Search, Department Filter, Span & Teacher */}
+      {/* Controls: Search, Classroom Filter (Teacher View), Department Filter, Span & Teacher */}
       <div className="space-y-2.5 border-b border-slate-100 bg-slate-50/50 p-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <Input
-            placeholder="ค้นหาชื่อวิชา หรือระดับชั้น..."
+            placeholder={
+              viewMode === 'teacher'
+                ? 'ค้นหา เช่น คณิตศาสตร์ ม.1...'
+                : 'ค้นหาชื่อวิชา หรือระดับชั้น...'
+            }
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="h-8 rounded-lg bg-white pl-8 text-xs"
           />
         </div>
+
+        {/* Classroom filter when scheduling in Teacher view */}
+        {viewMode === 'teacher' && classrooms.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            <GraduationCap className="h-3.5 w-3.5 shrink-0 text-blue-500" />
+            <Select
+              value={classroomFilter}
+              onChange={(e) => setClassroomFilter(e.target.value)}
+              className="h-8 rounded-lg bg-white text-xs"
+            >
+              <option value="ALL">ทุกห้องเรียน ({classrooms.length} ห้อง)</option>
+              {classrooms.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  ห้อง {c.name} ({c.gradeLevel})
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
 
         <div className="flex items-center gap-1.5">
           <Filter className="h-3.5 w-3.5 shrink-0 text-slate-400" />
@@ -309,6 +434,7 @@ export function SubjectLibrarySidebar({
             </Select>
           </div>
         )}
+
         {/* Hide completed subjects toggle */}
         <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-200/70 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600">
           <span className="flex items-center gap-1.5">
@@ -321,32 +447,30 @@ export function SubjectLibrarySidebar({
             ซ่อนวิชาที่จัดครบแล้ว
           </span>
           <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-            ครบ {completedCount}/{subjects.length}
+            ครบ {completedCount}/{allItems.length}
           </span>
         </label>
       </div>
 
       {/* Scrollable Draggable Subject List */}
       <div className="flex-1 space-y-2 overflow-y-auto p-3" style={{ maxHeight: '560px' }}>
-        {filteredSubjects.map((subject) => (
+        {filteredItems.map((item) => (
           <DraggableLibraryCard
-            key={subject.id}
-            subject={subject}
-            activeGradeLevel={activeGradeLevel}
-            scheduledCount={scheduledCountBySubject.get(subject.id) || 0}
+            key={item.key}
+            item={item}
             spanCount={dragSpan}
             assignedTeacherId={
               selectedAssignTeacherId !== 'AUTO' && selectedAssignTeacherId
                 ? Number(selectedAssignTeacherId)
                 : null
             }
-            isFocused={focusedSubjectId === subject.id}
+            isFocused={focusedSubjectId === item.subject.id}
             onToggleFocus={onToggleFocusSubject}
           />
         ))}
-        {filteredSubjects.length === 0 && (
+        {filteredItems.length === 0 && (
           <p className="py-8 text-center text-xs text-slate-400">
-            {hideCompleted && completedCount === subjects.length && subjects.length > 0
+            {hideCompleted && completedCount === allItems.length && allItems.length > 0
               ? 'จัดครบทุกรายวิชาแล้ว!'
               : 'ไม่พบรายวิชาที่ค้นหา'}
           </p>
