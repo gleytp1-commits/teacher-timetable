@@ -111,39 +111,39 @@ export function RightInspectorPanel({
   return (
     <aside
       style={{ width }}
-      className="no-print flex shrink-0 flex-col border-l border-[#292D35] bg-[#141619] text-[#F8FAFC]"
+      className="no-print ios-glass flex shrink-0 flex-col border-l border-[var(--ios-border)] text-[var(--ios-label)]"
     >
       {/* Inspector Header */}
-      <div className="flex h-11 items-center justify-between border-b border-[#292D35] px-3.5">
-        <div className="flex items-center gap-2 text-xs font-semibold tracking-wide text-[#94A3B8]">
-          <Layers className="h-3.5 w-3.5 text-[#0EA5E9]" />
-          <span>INSPECTOR</span>
+      <div className="flex h-11 items-center justify-between border-b border-[var(--ios-border)] px-3.5">
+        <div className="flex items-center gap-2 text-xs font-bold tracking-wide text-[var(--ios-label-2)]">
+          <Layers className="h-3.5 w-3.5 text-[var(--ios-blue)]" />
+          <span>Inspector</span>
         </div>
         <button
           type="button"
           onClick={onClose}
           title="ซ่อน Inspector"
-          className="rounded-md p-1 text-[#64748B] transition hover:bg-[#232832] hover:text-[#F8FAFC]"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--ios-surface-3)]/80 text-[var(--ios-label-2)] transition hover:opacity-80"
         >
           <PanelRightClose className="h-3.5 w-3.5" />
         </button>
       </div>
 
       {/* Search & Filter */}
-      <div className="space-y-2 border-b border-[#292D35] p-3">
+      <div className="space-y-2 border-b border-[var(--ios-border)] p-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#64748B]" />
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--ios-label-3)]" />
           <Input
-            placeholder="ค้นหาใน Tree View..."
+            placeholder="ค้นหาใน Inspector..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="h-8 bg-[#0D0F12] pl-8 text-xs"
+            className="h-8 pl-8 text-xs"
           />
         </div>
         <Select
           value={filterType}
           onChange={(e) => setFilterType(e.target.value as 'all' | 'classrooms' | 'teachers' | 'subjects')}
-          className="h-8 bg-[#0D0F12] text-xs"
+          className="h-8 text-xs"
         >
           <option value="all">ทั้งหมด ({classrooms.length + teachers.length + subjects.length})</option>
           <option value="classrooms">ห้องเรียน ({classrooms.length})</option>
@@ -292,25 +292,25 @@ export function RightInspectorPanel({
       </div>
 
       {/* Properties Panel */}
-      <div className="border-t border-[#292D35] bg-[#0D0F12]/70 p-3 text-xs">
-        <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#64748B]">
-          <Info className="h-3.5 w-3.5 text-[#0EA5E9]" />
-          <span>PROPERTIES</span>
+      <div className="border-t border-[var(--ios-border)] bg-[var(--ios-surface-2)]/70 p-3 text-xs">
+        <div className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ios-label-3)]">
+          <Info className="h-3.5 w-3.5 text-[var(--ios-blue)]" />
+          <span>Properties</span>
         </div>
 
         {selected?.kind === 'classroom' && (
-          <div className="space-y-1.5 rounded-lg border border-[#292D35] bg-[#171A1F] p-2.5">
+          <div className="space-y-1.5 rounded-2xl border border-[var(--ios-border)] bg-[var(--ios-surface)] p-3">
             <div className="flex justify-between">
-              <span className="text-[#64748B]">ห้องเรียน</span>
-              <span className="font-semibold text-[#38BDF8]">{selected.item.name}</span>
+              <span className="text-[var(--ios-label-2)]">ห้องเรียน</span>
+              <span className="font-bold text-[var(--ios-blue)]">{selected.item.name}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#64748B]">ระดับชั้น</span>
-              <span className="text-[#F8FAFC]">{selected.item.gradeLevel}</span>
+              <span className="text-[var(--ios-label-2)]">ระดับชั้น</span>
+              <span className="text-[var(--ios-label)]">{selected.item.gradeLevel}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#64748B]">คาบที่จัดแล้ว</span>
-              <span className="font-mono font-semibold text-[#22C55E]">
+              <span className="text-[var(--ios-label-2)]">คาบที่จัดแล้ว</span>
+              <span className="font-mono font-semibold text-[var(--ios-green)]">
                 {countsByClass.get(selected.item.id) || 0} คาบ
               </span>
             </div>
@@ -318,21 +318,21 @@ export function RightInspectorPanel({
         )}
 
         {selected?.kind === 'teacher' && (
-          <div className="space-y-1.5 rounded-lg border border-[#292D35] bg-[#171A1F] p-2.5">
+          <div className="space-y-1.5 rounded-2xl border border-[var(--ios-border)] bg-[var(--ios-surface)] p-3">
             <div className="flex justify-between gap-2">
-              <span className="text-[#64748B]">ครูผู้สอน</span>
-              <span className="truncate font-semibold text-[#F8FAFC]">
+              <span className="text-[var(--ios-label-2)]">ครูผู้สอน</span>
+              <span className="truncate font-semibold text-[var(--ios-label)]">
                 {selected.item.prefix}
                 {selected.item.firstName} {selected.item.lastName}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#64748B]">กลุ่มสาระฯ</span>
-              <span className="truncate text-[#CBD5E1]">{selected.item.department}</span>
+              <span className="text-[var(--ios-label-2)]">กลุ่มสาระฯ</span>
+              <span className="truncate text-[var(--ios-label)]">{selected.item.department}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#64748B]">ภาระสอน</span>
-              <span className="font-mono text-[#0EA5E9]">
+              <span className="text-[var(--ios-label-2)]">ภาระสอน</span>
+              <span className="font-mono text-[var(--ios-blue)]">
                 {countsByTeacher.get(selected.item.id) || 0} / {selected.item.maxPeriodsPerWeek} คาบ
               </span>
             </div>
@@ -340,40 +340,40 @@ export function RightInspectorPanel({
         )}
 
         {selected?.kind === 'subject' && (
-          <div className="space-y-1.5 rounded-lg border border-[#292D35] bg-[#171A1F] p-2.5">
+          <div className="space-y-1.5 rounded-2xl border border-[var(--ios-border)] bg-[var(--ios-surface)] p-3">
             <div className="flex justify-between gap-2">
-              <span className="text-[#64748B]">รายวิชา</span>
-              <span className="truncate font-semibold text-[#F8FAFC]">{selected.item.name}</span>
+              <span className="text-[var(--ios-label-2)]">รายวิชา</span>
+              <span className="truncate font-semibold text-[var(--ios-label)]">{selected.item.name}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#64748B]">กลุ่มสาระฯ</span>
-              <span className="truncate text-[#CBD5E1]">{selected.item.department}</span>
+              <span className="text-[var(--ios-label-2)]">กลุ่มสาระฯ</span>
+              <span className="truncate text-[var(--ios-label)]">{selected.item.department}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#64748B]">จำนวนคาบ</span>
-              <span className="font-mono text-[#22C55E]">{selected.item.periodsPerWeek} คาบ/สัปดาห์</span>
+              <span className="text-[var(--ios-label-2)]">จำนวนคาบ</span>
+              <span className="font-mono text-[var(--ios-green)]">{selected.item.periodsPerWeek} คาบ/สัปดาห์</span>
             </div>
           </div>
         )}
 
         {!selected && (
-          <div className="space-y-1.5 rounded-lg border border-[#292D35] bg-[#171A1F] p-2.5">
+          <div className="space-y-1.5 rounded-2xl border border-[var(--ios-border)] bg-[var(--ios-surface)] p-3">
             <div className="flex justify-between">
-              <span className="text-[#64748B]">ภาคเรียน</span>
-              <span className="font-medium text-[#F8FAFC]">
+              <span className="text-[var(--ios-label-2)]">ภาคเรียน</span>
+              <span className="font-medium text-[var(--ios-label)]">
                 {activeSemester?.name || '-'} / {activeYear?.year || '-'}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-[#64748B]">คาบสอนรวม</span>
-              <span className="font-mono font-semibold text-[#0EA5E9]">{entries.length} คาบ</span>
+              <span className="text-[var(--ios-label-2)]">คาบสอนรวม</span>
+              <span className="font-mono font-semibold text-[var(--ios-blue)]">{entries.length} คาบ</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1 text-[#64748B]">
-                <Database className="h-3 w-3 text-[#22C55E]" />
+              <span className="flex items-center gap-1 text-[var(--ios-label-2)]">
+                <Database className="h-3 w-3 text-[var(--ios-green)]" />
                 SQLite
               </span>
-              <span className="font-mono text-[10px] text-[#4ADE80]">Offline Ready • v{appVersion}</span>
+              <span className="font-mono text-[10px] text-[var(--ios-green)]">Offline Ready • v{appVersion}</span>
             </div>
           </div>
         )}

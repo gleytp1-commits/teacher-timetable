@@ -68,6 +68,15 @@ export interface AboutProgramInfo {
 
 const LOCAL_CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.1',
+    build: 121,
+    release_date: '2026-12-18',
+    changes: [
+      'ออกแบบ UX/UI และ UI Components ทั้งหมดเป็นธีม Apple iOS 18 (Frosted Glass, Grouped Inset Cards, iOS Sheet Modals, Toggle Switch, Dynamic Island Toast)',
+      'เพิ่มระบบสลับ iOS Dark Mode / iOS Light Mode ได้ทันทีจากแถบด้านบนพร้อมจำค่าอัตโนมัติ',
+    ],
+  },
+  {
     version: '1.2.0',
     build: 120,
     release_date: '2026-12-18',
