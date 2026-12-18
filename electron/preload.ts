@@ -2,9 +2,13 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 // Whitelisted IPC bridge — never expose raw ipcRenderer or Node/SQLite to Renderer
 const electronAPI = {
-  // App Info
+  // App Info & Window Controls
   getAppInfo: () => ipcRenderer.invoke('app:getInfo'),
   openDataFolder: () => ipcRenderer.invoke('app:openDataFolder'),
+  windowMinimize: () => ipcRenderer.invoke('window:minimize'),
+  windowToggleMaximize: () => ipcRenderer.invoke('window:toggleMaximize'),
+  windowIsMaximized: () => ipcRenderer.invoke('window:isMaximized'),
+  windowClose: () => ipcRenderer.invoke('window:close'),
 
   // Teachers
   getTeachers: () => ipcRenderer.invoke('teachers:list'),

@@ -106,6 +106,24 @@ function registerIpcHandlers(): void {
     await shell.openPath(app.getPath('userData'));
   });
 
+  // Custom Frameless Window Controls
+  handleIpc('window:minimize', () => {
+    mainWindow?.minimize();
+  });
+  handleIpc('window:toggleMaximize', () => {
+    if (!mainWindow) return false;
+    if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize();
+      return false;
+    }
+    mainWindow.maximize();
+    return true;
+  });
+  handleIpc('window:isMaximized', () => Boolean(mainWindow?.isMaximized()));
+  handleIpc('window:close', () => {
+    mainWindow?.close();
+  });
+
   // Teachers
   handleIpc('teachers:list', () => service.getTeachers());
   handleIpc('teachers:create', (data) => service.createTeacher(data));
@@ -445,12 +463,14 @@ async function createMainWindow(): Promise<void> {
     : path.join(__dirname, '..', 'build', 'icon.ico');
 
   mainWindow = new BrowserWindow({
-    width: 1360,
-    height: 860,
-    minWidth: 1024,
+    width: 1440,
+    height: 900,
+    minWidth: 1080,
     minHeight: 700,
     title: 'Teacher Timetable - โปรแกรมจัดตารางเรียนและตารางสอน',
     icon: fs.existsSync(iconPath) ? iconPath : undefined,
+    backgroundColor: '#0D0F12',
+    frame: false,
     show: false,
     autoHideMenuBar: true,
     webPreferences: {

@@ -23,14 +23,22 @@ import {
   Sparkles,
   PanelLeftClose,
   PanelLeftOpen,
+  PanelRightOpen,
   Wand2,
   FileDown,
   UserCheck,
   Upload,
+  Search,
+  Plus,
+  Minus,
+  Square,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
+import { RightInspectorPanel } from '@/components/layout/RightInspectorPanel';
 import { getElectronAPI, unwrap } from '@/lib/api';
 import type {
   AcademicYear,
@@ -117,6 +125,10 @@ const defaultSettings: AppSettings = {
 export default function TeacherTimetableApp() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(268);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [inspectorWidth, setInspectorWidth] = useState(330);
+  const [navSearch, setNavSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [appVersion, setAppVersion] = useState('1.0.0');
   const [dbPath, setDbPath] = useState('');
@@ -289,36 +301,133 @@ export default function TeacherTimetableApp() {
     }
   }
 
+  const startResizeSidebar = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = sidebarWidth;
+    const onMove = (ev: MouseEvent) => {
+      const next = Math.max(210, Math.min(340, startW + (ev.clientX - startX)));
+      setSidebarWidth(next);
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  }, [sidebarWidth]);
+
+  const startResizeInspector = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = inspectorWidth;
+    const onMove = (ev: MouseEvent) => {
+      const next = Math.max(260, Math.min(420, startW - (ev.clientX - startX)));
+      setInspectorWidth(next);
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  }, [inspectorWidth]);
+
   const groups = ['หลัก', 'ข้อมูลพื้นฐาน', 'ระบบ'];
+  const navQuery = navSearch.trim().toLowerCase();
 
   return (
-    <div className="flex min-h-screen bg-[#F2F2F7] text-[#1C1C1E]">
-      {/* Apple iOS / iPadOS Translucent Sidebar */}
+    <div className="dev-dark flex h-screen flex-col overflow-hidden bg-[#0D0F12] text-[#F8FAFC]">
+      {/* Custom Frameless Window Title Bar (Windows 10/11 & macOS style) */}
+      <div className="no-print titlebar-drag flex h-9 shrink-0 select-none items-center justify-between border-b border-[#292D35] bg-[#0D0F12] pl-3">
+        <div className="flex items-center gap-2.5 text-xs">
+          <div className="flex h-5 w-5 items-center justify-center rounded-md bg-[#0EA5E9]/15 text-[#0EA5E9]">
+            <GraduationCap className="h-3.5 w-3.5" />
+          </div>
+          <span className="font-semibold tracking-tight text-[#F8FAFC]">Teacher Timetable</span>
+          <span className="rounded border border-[#292D35] bg-[#141619] px-1.5 py-0.2 font-mono text-[10px] text-[#94A3B8]">
+            v{appVersion}
+          </span>
+          {activeYear && activeSemester && (
+            <span className="hidden rounded border border-[#292D35] bg-[#171A1F] px-2 py-0.2 text-[11px] text-[#94A3B8] sm:inline">
+              {activeSemester.name} / {activeYear.year}
+            </span>
+          )}
+        </div>
+
+        <div className="hidden truncate text-[11px] font-medium text-[#64748B] md:block">
+          {settings.schoolName} — {NAV_ITEMS.find((i) => i.id === activeTab)?.label || 'Dashboard'}
+        </div>
+
+        <div className="titlebar-no-drag flex h-full items-center">
+          <button
+            type="button"
+            onClick={() => setInspectorOpen((v) => !v)}
+            title={inspectorOpen ? 'ซ่อน Right Inspector' : 'เปิด Right Inspector'}
+            className={`mr-1 flex h-6 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition ${
+              inspectorOpen
+                ? 'border-[#0EA5E9]/40 bg-[#0EA5E9]/15 text-[#38BDF8]'
+                : 'border-[#292D35] bg-[#141619] text-[#94A3B8] hover:text-[#F8FAFC]'
+            }`}
+          >
+            <PanelRightOpen className="h-3 w-3" />
+            <span className="hidden sm:inline">Inspector</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.electronAPI?.windowMinimize?.()}
+            className="flex h-full w-11 items-center justify-center text-[#94A3B8] transition hover:bg-[#1D2128] hover:text-[#F8FAFC]"
+            title="ย่อหน้าต่าง"
+          >
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => window.electronAPI?.windowToggleMaximize?.()}
+            className="flex h-full w-11 items-center justify-center text-[#94A3B8] transition hover:bg-[#1D2128] hover:text-[#F8FAFC]"
+            title="ขยายเต็มหน้าจอ"
+          >
+            <Square className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            onClick={() => window.electronAPI?.windowClose?.()}
+            className="flex h-full w-11 items-center justify-center text-[#94A3B8] transition hover:bg-[#EF4444] hover:text-white"
+            title="ปิดโปรแกรม"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* 3-Column Developer Workspace */}
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+      {/* LEFT SIDEBAR (#141619) */}
       <aside
-        className={`no-print ios-glass flex shrink-0 flex-col border-r border-black/[0.06] transition-all duration-200 ${
-          sidebarCollapsed ? 'w-[74px]' : 'w-[264px]'
-        }`}
+        style={{ width: sidebarCollapsed ? 68 : sidebarWidth }}
+        className="no-print flex shrink-0 flex-col border-r border-[#292D35] bg-[#141619]"
       >
         <div
-          className={`flex items-center border-b border-black/[0.06] py-4 ${
-            sidebarCollapsed ? 'justify-center px-2' : 'justify-between gap-2 px-4'
+          className={`flex items-center border-b border-[#292D35] py-3 ${
+            sidebarCollapsed ? 'justify-center px-2' : 'justify-between gap-2 px-3.5'
           }`}
         >
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             {settings.schoolLogo ? (
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[13px] border border-black/[0.06] bg-white p-1 shadow-[0_2px_8px_rgba(0,0,0,0.06)]">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#292D35] bg-[#1D2128] p-0.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={settings.schoolLogo} alt="โลโก้โรงเรียน" className="h-full w-full object-contain" />
               </div>
             ) : (
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-gradient-to-br from-[#0A84FF] to-[#007AFF] text-white shadow-[0_4px_12px_rgba(0,122,255,0.3)]">
-                <GraduationCap className="h-6 w-6" />
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#0EA5E9]/30 bg-[#0EA5E9]/15 text-[#0EA5E9]">
+                <GraduationCap className="h-4 w-4" />
               </div>
             )}
             {!sidebarCollapsed && (
               <div className="min-w-0">
-                <h1 className="truncate text-[14px] font-bold tracking-tight text-[#1C1C1E]">Teacher Timetable</h1>
-                <p className="truncate text-[11px] font-medium text-[#8E8E93]">v{appVersion} • iOS Theme</p>
+                <h1 className="truncate text-[13px] font-semibold text-[#F8FAFC]">{settings.schoolName}</h1>
+                <p className="truncate font-mono text-[10px] text-[#64748B]">Offline SQLite • v{appVersion}</p>
               </div>
             )}
           </div>
@@ -327,25 +436,53 @@ export default function TeacherTimetableApp() {
               type="button"
               onClick={toggleSidebar}
               title="ย่อแถบเมนูด้านซ้าย"
-              className="rounded-xl p-1.5 text-[#8E8E93] transition hover:bg-black/[0.05] hover:text-[#1C1C1E]"
+              className="rounded-md p-1 text-[#64748B] transition hover:bg-[#1D2128] hover:text-[#F8FAFC]"
             >
               <PanelLeftClose className="h-4 w-4" />
             </button>
           )}
         </div>
 
-        <nav className={`flex-1 space-y-4 overflow-y-auto py-4 ${sidebarCollapsed ? 'px-2' : 'px-3'}`}>
-          {groups.map((groupName, gIdx) => (
+        {/* Quick Create Action + Search Bar */}
+        {!sidebarCollapsed && (
+          <div className="space-y-2 border-b border-[#292D35] p-3">
+            <Button
+              size="sm"
+              className="h-8 w-full justify-center bg-[#0EA5E9] text-xs font-semibold text-white hover:bg-[#0284C7]"
+              onClick={() => setActiveTab('autogenerate')}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              จัดตารางเรียนอัตโนมัติ
+            </Button>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#64748B]" />
+              <Input
+                placeholder="ค้นหาเมนู..."
+                value={navSearch}
+                onChange={(e) => setNavSearch(e.target.value)}
+                className="h-7.5 bg-[#0D0F12] pl-8 text-xs"
+              />
+            </div>
+          </div>
+        )}
+
+        <nav className={`flex-1 space-y-4 overflow-y-auto py-3 ${sidebarCollapsed ? 'px-2' : 'px-2.5'}`}>
+          {groups.map((groupName, gIdx) => {
+            const items = NAV_ITEMS.filter(
+              (i) => i.group === groupName && (!navQuery || i.label.toLowerCase().includes(navQuery))
+            );
+            if (items.length === 0) return null;
+            return (
             <div key={groupName}>
               {sidebarCollapsed ? (
-                gIdx > 0 && <div className="mx-2 mb-3 border-t border-black/[0.06]" />
+                gIdx > 0 && <div className="mx-2 mb-2.5 border-t border-[#292D35]" />
               ) : (
-                <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-[#8E8E93]">
+                <p className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
                   {groupName}
                 </p>
               )}
-              <div className="space-y-1">
-                {NAV_ITEMS.filter((i) => i.group === groupName).map((item) => {
+              <div className="space-y-0.5">
+                {items.map((item) => {
                   const Icon = item.icon;
                   const active = activeTab === item.id;
                   const showUpdateDot =
@@ -357,31 +494,28 @@ export default function TeacherTimetableApp() {
                       type="button"
                       onClick={() => setActiveTab(item.id)}
                       title={item.label}
-                      className={`relative flex w-full items-center rounded-xl text-[13.5px] font-medium transition-all duration-150 active:scale-[0.98] ${
+                      className={`relative flex w-full items-center rounded-lg text-[13px] font-medium transition-colors ${
                         sidebarCollapsed
                           ? 'justify-center px-0 py-2'
-                          : 'justify-between px-2.5 py-2'
+                          : 'justify-between px-2.5 py-1.5'
                       } ${
                         active
-                          ? 'bg-[#007AFF] font-semibold text-white shadow-[0_3px_10px_rgba(0,122,255,0.28)]'
-                          : 'text-[#1C1C1E]/80 hover:bg-black/[0.045] hover:text-[#1C1C1E]'
+                          ? 'bg-[#1D2128] text-[#F8FAFC] ring-1 ring-[#292D35]'
+                          : 'text-[#94A3B8] hover:bg-[#1D2128]/70 hover:text-[#F8FAFC]'
                       }`}
                     >
+                      {active && !sidebarCollapsed && (
+                        <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#0EA5E9]" />
+                      )}
                       <span className="flex items-center gap-2.5">
-                        <span
-                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] transition-colors"
-                          style={{
-                            backgroundColor: active ? 'rgba(255,255,255,0.22)' : item.iosColor,
-                            color: '#ffffff',
-                          }}
-                        >
-                          <Icon className="h-3.5 w-3.5" />
-                        </span>
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${active ? 'text-[#0EA5E9]' : 'text-[#64748B]'}`}
+                        />
                         {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                       </span>
                       {showUpdateDot && (
                         <span
-                          className={`h-2.5 w-2.5 rounded-full bg-[#34C759] ring-2 ring-white ${
+                          className={`h-2 w-2 rounded-full bg-[#22C55E] ${
                             sidebarCollapsed ? 'absolute right-2 top-1.5' : ''
                           }`}
                           title="มีเวอร์ชันใหม่"
@@ -392,11 +526,48 @@ export default function TeacherTimetableApp() {
                 })}
               </div>
             </div>
-          ))}
+            );
+          })}
+
+          {/* Quick Project / Classrooms List */}
+          {!sidebarCollapsed && classrooms.length > 0 && !navQuery && (
+            <div className="border-t border-[#292D35] pt-3">
+              <div className="mb-1 flex items-center justify-between px-2.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+                  ห้องเรียน ({classrooms.length})
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('classrooms')}
+                  className="text-[10px] text-[#0EA5E9] hover:underline"
+                >
+                  จัดการ
+                </button>
+              </div>
+              <div className="space-y-0.5">
+                {classrooms.slice(0, 6).map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setActiveTab('timetable')}
+                    className="flex w-full items-center justify-between rounded-md px-2.5 py-1 text-xs text-[#94A3B8] transition hover:bg-[#1D2128] hover:text-[#F8FAFC]"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#8B5CF6]" />
+                      ห้อง {c.name}
+                    </span>
+                    <span className="font-mono text-[10px] text-[#64748B]">
+                      {entries.filter((e) => e.classroomId === c.id).length}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </nav>
 
-        {/* Quick Export Actions in Sidebar Footer */}
-        <div className="border-t border-black/[0.06] bg-white/50 p-2.5">
+        {/* Sidebar Footer: Quick Export */}
+        <div className="border-t border-[#292D35] bg-[#0D0F12]/60 p-2.5">
           {sidebarCollapsed ? (
             <div className="flex flex-col items-center gap-1.5">
               <Button
@@ -449,35 +620,43 @@ export default function TeacherTimetableApp() {
         </div>
       </aside>
 
-      {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* iOS Sticky Frosted Navigation Bar */}
-        <header className="no-print ios-glass-bar sticky top-0 z-20 flex items-center justify-between border-b border-black/[0.06] px-6 py-3">
+      {/* Left Sidebar Resize Handle */}
+      {!sidebarCollapsed && (
+        <div
+          onMouseDown={startResizeSidebar}
+          className="no-print w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-[#0EA5E9]/60"
+          title="ลากเพื่อปรับความกว้าง Sidebar"
+        />
+      )}
+
+      {/* CENTER WORKSPACE (#171A1F) */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#171A1F]">
+        {/* Workspace Toolbar Header */}
+        <header className="no-print flex h-11 shrink-0 items-center justify-between border-b border-[#292D35] bg-[#141619]/90 px-5">
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              className="h-7 w-7 rounded-md text-[#94A3B8] hover:bg-[#232832] hover:text-[#F8FAFC]"
               onClick={toggleSidebar}
               title={sidebarCollapsed ? 'ขยายแถบเมนูด้านซ้าย' : 'ย่อแถบเมนูด้านซ้าย'}
             >
               {sidebarCollapsed ? (
-                <PanelLeftOpen className="h-4 w-4 text-blue-600" />
+                <PanelLeftOpen className="h-4 w-4 text-[#0EA5E9]" />
               ) : (
                 <PanelLeftClose className="h-4 w-4" />
               )}
             </Button>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-sm font-semibold tracking-tight text-[#F8FAFC]">
               {NAV_ITEMS.find((i) => i.id === activeTab)?.label || 'Dashboard'}
             </h2>
             {activeYear && activeSemester && (
-              <Badge variant="secondary" className="text-xs">
+              <Badge variant="secondary" className="text-[11px]">
                 {activeSemester.name} / {activeYear.year}
               </Badge>
             )}
           </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="hidden sm:inline">{settings.schoolName}</span>
+          <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
             {(updateStatus.state === 'available' || updateStatus.state === 'downloaded') && (
               <Button size="sm" variant="default" className="h-7 text-xs" onClick={() => setActiveTab('updates')}>
                 มีอัปเดต v{updateStatus.availableVersion}
@@ -597,7 +776,7 @@ export default function TeacherTimetableApp() {
         )}
 
         {/* Workspace Content */}
-        <main className="flex-1 p-6">
+        <main className="flex-1 overflow-y-auto p-5">
           {loading ? (
             <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
               กำลังโหลดฐานข้อมูลตารางสอน...
@@ -762,17 +941,43 @@ export default function TeacherTimetableApp() {
         </main>
       </div>
 
-      {/* iOS Dynamic Island Floating Toast */}
+      {/* RIGHT INSPECTOR RESIZE HANDLE & PANEL */}
+      {inspectorOpen && (
+        <>
+          <div
+            onMouseDown={startResizeInspector}
+            className="no-print w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-[#0EA5E9]/60"
+            title="ลากเพื่อปรับความกว้าง Inspector"
+          />
+          <RightInspectorPanel
+            width={inspectorWidth}
+            activeYear={activeYear}
+            activeSemester={activeSemester}
+            appVersion={appVersion}
+            classrooms={classrooms}
+            teachers={teachers}
+            subjects={subjects}
+            entries={entries}
+            onClose={() => setInspectorOpen(false)}
+            onNavigateTab={(tab) => setActiveTab(tab as NavTab)}
+          />
+        </>
+      )}
+      </div>
+
+      {/* Developer Dark Toast Notification */}
       {toast && (
         <div
-          className={`no-print fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-full px-4 py-2.5 text-sm font-medium text-white shadow-[0_12px_36px_rgba(0,0,0,0.28)] backdrop-blur-2xl ${
-            toast.type === 'error' ? 'bg-[#FF3B30]/95' : 'bg-[#1C1C1E]/92'
+          className={`no-print fixed bottom-4 right-4 z-50 flex items-center gap-2.5 rounded-lg border px-4 py-2.5 text-xs font-medium text-[#F8FAFC] shadow-2xl ${
+            toast.type === 'error'
+              ? 'border-[#EF4444]/40 bg-[#1D2128]'
+              : 'border-[#22C55E]/40 bg-[#1D2128]'
           }`}
         >
           {toast.type === 'error' ? (
-            <AlertCircle className="h-4 w-4 shrink-0 text-white" />
+            <AlertCircle className="h-4 w-4 shrink-0 text-[#EF4444]" />
           ) : (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#34C759]" />
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#22C55E]" />
           )}
           <span>{toast.message}</span>
         </div>

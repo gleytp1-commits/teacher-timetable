@@ -163,6 +163,11 @@ export function TimetableModule({
   const [selectedClassroomId, setSelectedClassroomId] = useState<string>(
     classrooms[0]?.id ? String(classrooms[0].id) : ''
   );
+  const [quickAddClassOpen, setQuickAddClassOpen] = useState(false);
+  const [quickClassName, setQuickClassName] = useState('');
+  const [quickClassGrade, setQuickClassGrade] = useState('มัธยมศึกษาปีที่ 1');
+  const [quickClassTeacherId, setQuickClassTeacherId] = useState('');
+  const [creatingClass, setCreatingClass] = useState(false);
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>(
     teachers[0]?.id ? String(teachers[0].id) : ''
   );
@@ -969,6 +974,32 @@ export function TimetableModule({
     }
   }
 
+  async function handleQuickCreateClassroom(e: React.FormEvent) {
+    e.preventDefault();
+    const cleanName = quickClassName.trim();
+    if (!cleanName) return;
+    setCreatingClass(true);
+    try {
+      const created = await unwrap(
+        getElectronAPI().createClassroom({
+          name: cleanName,
+          gradeLevel: quickClassGrade.trim() || 'มัธยมศึกษาปีที่ 1',
+          homeroomTeacherId: quickClassTeacherId ? Number(quickClassTeacherId) : null,
+        })
+      );
+      setQuickAddClassOpen(false);
+      setQuickClassName('');
+      setQuickClassTeacherId('');
+      await onRefresh();
+      setSelectedClassroomId(String(created.id));
+      onNotify(`เพิ่มห้องเรียน ${created.name} เรียบร้อยแล้ว`, 'success');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'เพิ่มห้องเรียนไม่สำเร็จ', 'error');
+    } finally {
+      setCreatingClass(false);
+    }
+  }
+
   async function handleDeleteFromDialog(entry: TimetableEntry) {
     setDialogOpen(false);
     await handleQuickDelete(entry);
@@ -1028,20 +1059,33 @@ export function TimetableModule({
               </div>
 
               {viewMode === 'classroom' && (
-                <Select
-                  value={effectiveClassroomId}
-                  onChange={(e) => {
-                    setSelectedClassroomId(e.target.value);
-                    setFocusedSubjectId(null);
-                  }}
-                  className="h-9 w-auto min-w-[175px] rounded-xl border-slate-200 bg-slate-50/70 font-medium"
-                >
-                  {classrooms.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      ห้อง {c.name}
-                    </option>
-                  ))}
-                </Select>
+                <div className="flex items-center gap-1.5">
+                  <Select
+                    value={effectiveClassroomId}
+                    onChange={(e) => {
+                      setSelectedClassroomId(e.target.value);
+                      setFocusedSubjectId(null);
+                    }}
+                    className="h-9 w-auto min-w-[165px] rounded-xl border-slate-200 bg-slate-50/70 font-medium"
+                  >
+                    {classrooms.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        ห้อง {c.name}
+                      </option>
+                    ))}
+                  </Select>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-9 rounded-xl px-2.5 text-xs"
+                    onClick={() => setQuickAddClassOpen(true)}
+                    title="เพิ่มห้องเรียนใหม่"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-[#007AFF]" />
+                    เพิ่มห้อง
+                  </Button>
+                </div>
               )}
 
               {viewMode === 'teacher' && (
@@ -1762,6 +1806,59 @@ export function TimetableModule({
             </div>
           </div>
         )}
+      </Dialog>
+
+      {/* Quick Add Classroom Dialog */}
+      <Dialog
+        open={quickAddClassOpen}
+        onOpenChange={setQuickAddClassOpen}
+        title="เพิ่มห้องเรียนใหม่"
+      >
+        <form onSubmit={handleQuickCreateClassroom} className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label className="mb-1 block">ชื่อห้องเรียน</Label>
+              <Input
+                placeholder="เช่น ม.1/3 หรือ ป.5/1"
+                value={quickClassName}
+                onChange={(e) => setQuickClassName(e.target.value)}
+                required
+              />
+            </div>
+            <div>
+              <Label className="mb-1 block">ระดับชั้น</Label>
+              <Input
+                placeholder="เช่น มัธยมศึกษาปีที่ 1"
+                value={quickClassGrade}
+                onChange={(e) => setQuickClassGrade(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+          <div>
+            <Label className="mb-1 block">ครูประจำชั้น</Label>
+            <Select
+              value={quickClassTeacherId}
+              onChange={(e) => setQuickClassTeacherId(e.target.value)}
+            >
+              <option value="">-- ไม่ระบุ --</option>
+              {teachers.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.prefix}
+                  {t.firstName} {t.lastName}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="flex justify-end gap-2 border-t pt-4">
+            <Button type="button" variant="outline" onClick={() => setQuickAddClassOpen(false)}>
+              ยกเลิก
+            </Button>
+            <Button type="submit" disabled={creatingClass}>
+              {creatingClass ? 'กำลังเพิ่ม...' : 'เพิ่มห้องเรียน'}
+            </Button>
+          </div>
+        </form>
       </Dialog>
     </DndContext>
   );

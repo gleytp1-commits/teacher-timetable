@@ -103,7 +103,10 @@ export const classroomSchema = z.object({
   roomNumber: z.string().trim().max(30).optional().default(''),
   building: z.string().trim().max(60).optional().default(''),
   capacity: z.coerce.number().int().min(0).max(200).optional().default(40),
-  homeroomTeacherId: z.number().int().positive().nullable().optional().default(null),
+  homeroomTeacherId: z
+    .preprocess((v) => (v === '' || v === null || v === undefined ? null : Number(v)), z.number().int().positive().nullable())
+    .optional()
+    .default(null),
 });
 
 export const timeSlotSchema = z.object({
@@ -222,6 +225,10 @@ export function getClassrooms() {
 
 export function createClassroom(raw: unknown) {
   const data = classroomSchema.parse(raw);
+  const existing = getDb().select().from(classrooms).where(eq(classrooms.name, data.name)).get();
+  if (existing) {
+    throw new Error(`มีห้องเรียนชื่อ "${data.name}" อยู่ในระบบแล้ว`);
+  }
   const now = new Date().toISOString();
   const created = getDb()
     .insert(classrooms)

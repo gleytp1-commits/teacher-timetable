@@ -36,70 +36,230 @@
 
 @layer base {
   :root {
-    /* Apple iOS 18 System Palette */
-    --background: 240 20% 96%;          /* #F2F2F7 iOS System Grouped Background */
-    --foreground: 240 6% 10%;           /* #1C1C1E iOS Primary Label */
-    --card: 0 0% 100%;                  /* #FFFFFF iOS Secondary Grouped Surface */
-    --card-foreground: 240 6% 10%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 6% 10%;
-    --primary: 211 100% 50%;            /* #007AFF iOS System Blue */
-    --primary-foreground: 0 0% 100%;
-    --secondary: 240 12% 93%;           /* #E5E5EA iOS System Gray 5 */
-    --secondary-foreground: 240 6% 14%;
-    --muted: 240 14% 94%;               /* #EFEFF4 */
-    --muted-foreground: 240 4% 46%;     /* #6E6E73 iOS Secondary Label */
-    --accent: 211 100% 96%;
-    --accent-foreground: 211 100% 42%;
-    --destructive: 4 100% 59%;          /* #FF3B30 iOS System Red */
-    --destructive-foreground: 0 0% 100%;
-    --border: 240 8% 88%;               /* Hairline separator */
-    --input: 240 8% 88%;
-    --ring: 211 100% 50%;
-    --radius: 0.875rem;
+    color-scheme: dark;
+    /* Premium Dark Developer Dashboard Palette (Linear / VS Code / macOS) */
+    --background: 216 16% 6%;          /* #0D0F12 */
+    --foreground: 210 40% 98%;         /* #F8FAFC */
+    --card: 218 16% 13%;               /* #1D2128 */
+    --card-foreground: 210 40% 98%;    /* #F8FAFC */
+    --popover: 218 16% 13%;            /* #1D2128 */
+    --popover-foreground: 210 40% 98%;
+    --primary: 199 89% 48%;            /* #0EA5E9 */
+    --primary-foreground: 210 40% 98%;
+    --secondary: 218 14% 17%;          /* #232830 */
+    --secondary-foreground: 210 40% 96%;
+    --muted: 218 14% 15%;              /* #1E2229 */
+    --muted-foreground: 215 20% 65%;   /* #94A3B8 */
+    --accent: 258 90% 66%;             /* #8B5CF6 */
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 84% 60%;          /* #EF4444 */
+    --destructive-foreground: 210 40% 98%;
+    --border: 220 13% 18%;             /* #292D35 */
+    --input: 220 13% 18%;              /* #292D35 */
+    --ring: 199 89% 48%;               /* #0EA5E9 */
+    --radius: 0.625rem;
   }
 }
 
 @layer base {
   * {
-    @apply border-border;
+    border-color: #292d35;
   }
+  html,
   body {
-    background-color: #f2f2f7;
-    color: #1c1c1e;
-    @apply antialiased selection:bg-[#007AFF]/20 selection:text-[#007AFF];
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Sarabun", "Segoe UI", sans-serif;
+    background-color: #0d0f12;
+    color: #f8fafc;
+    @apply antialiased selection:bg-[#0EA5E9]/25 selection:text-[#F8FAFC];
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Sarabun", "IBM Plex Sans Thai", sans-serif;
     letter-spacing: -0.01em;
   }
+  code,
+  pre,
+  .font-mono {
+    font-family: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  }
+  option {
+    background-color: #171a1f;
+    color: #f8fafc;
+  }
 }
 
-/* iOS Vibrancy & Translucent Glass Surfaces */
-.ios-glass {
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: saturate(180%) blur(24px);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
+/* Custom Frameless Electron Title Bar Drag Regions */
+.titlebar-drag {
+  -webkit-app-region: drag;
+}
+.titlebar-no-drag {
+  -webkit-app-region: no-drag;
 }
 
-.ios-glass-bar {
-  background: rgba(242, 242, 247, 0.8);
-  backdrop-filter: saturate(180%) blur(24px);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
+/* Dark Theme Surface Harmonization for all existing module pages (zero business logic changes) */
+@media screen {
+  .dev-dark .bg-white,
+  .dev-dark .bg-white\/95,
+  .dev-dark .bg-white\/90,
+  .dev-dark .bg-white\/80,
+  .dev-dark .bg-white\/50 {
+    background-color: #1d2128 !important;
+  }
+
+  .dev-dark .bg-slate-50,
+  .dev-dark .bg-slate-50\/90,
+  .dev-dark .bg-slate-50\/80,
+  .dev-dark .bg-slate-50\/70,
+  .dev-dark .bg-slate-50\/60,
+  .dev-dark .bg-slate-50\/50,
+  .dev-dark .bg-slate-50\/40,
+  .dev-dark .bg-\[\#F2F2F7\],
+  .dev-dark .bg-\[\#F2F2F7\]\/70,
+  .dev-dark .bg-\[\#F2F2F7\]\/80 {
+    background-color: #171a1f !important;
+  }
+
+  .dev-dark .bg-slate-100,
+  .dev-dark .bg-slate-100\/70,
+  .dev-dark .bg-slate-200\/60 {
+    background-color: #141619 !important;
+  }
+
+  .dev-dark .hover\:bg-slate-50:hover,
+  .dev-dark .hover\:bg-slate-50\/70:hover,
+  .dev-dark .hover\:bg-slate-100:hover,
+  .dev-dark .hover\:bg-\[\#F2F2F7\]\/50:hover {
+    background-color: #232832 !important;
+  }
+
+  .dev-dark .bg-blue-50,
+  .dev-dark .bg-blue-50\/60,
+  .dev-dark .bg-blue-50\/50,
+  .dev-dark .bg-blue-50\/40,
+  .dev-dark .bg-blue-100\/80 {
+    background-color: rgba(14, 165, 233, 0.12) !important;
+  }
+
+  .dev-dark .bg-emerald-50,
+  .dev-dark .bg-emerald-50\/80,
+  .dev-dark .bg-emerald-50\/70,
+  .dev-dark .bg-emerald-50\/60,
+  .dev-dark .bg-emerald-50\/40 {
+    background-color: rgba(34, 197, 94, 0.11) !important;
+  }
+
+  .dev-dark .bg-amber-50,
+  .dev-dark .bg-amber-50\/60,
+  .dev-dark .bg-amber-50\/50,
+  .dev-dark .bg-amber-50\/40,
+  .dev-dark .bg-amber-50\/35,
+  .dev-dark .bg-amber-50\/30,
+  .dev-dark .bg-amber-100\/70 {
+    background-color: rgba(245, 158, 11, 0.11) !important;
+  }
+
+  .dev-dark .bg-rose-50,
+  .dev-dark .bg-rose-50\/70,
+  .dev-dark .bg-rose-50\/40,
+  .dev-dark .bg-red-50\/90,
+  .dev-dark .bg-red-50\/80 {
+    background-color: rgba(239, 68, 68, 0.13) !important;
+  }
+
+  .dev-dark .bg-gradient-to-r,
+  .dev-dark .bg-gradient-to-br {
+    background-image: none !important;
+    background-color: #171a1f !important;
+  }
+
+  .dev-dark .text-slate-900,
+  .dev-dark .text-slate-800,
+  .dev-dark .text-\[\#1C1C1E\] {
+    color: #f8fafc !important;
+  }
+
+  .dev-dark .text-slate-700,
+  .dev-dark .text-slate-600 {
+    color: #cbd5e1 !important;
+  }
+
+  .dev-dark .text-slate-500,
+  .dev-dark .text-slate-400,
+  .dev-dark .text-\[\#6E6E73\] {
+    color: #94a3b8 !important;
+  }
+
+  .dev-dark .text-blue-950,
+  .dev-dark .text-blue-900,
+  .dev-dark .text-blue-800,
+  .dev-dark .text-blue-700,
+  .dev-dark .text-\[\#007AFF\] {
+    color: #38bdf8 !important;
+  }
+
+  .dev-dark .text-emerald-950,
+  .dev-dark .text-emerald-900,
+  .dev-dark .text-emerald-800,
+  .dev-dark .text-emerald-700 {
+    color: #4ade80 !important;
+  }
+
+  .dev-dark .text-amber-950,
+  .dev-dark .text-amber-900,
+  .dev-dark .text-amber-800,
+  .dev-dark .text-amber-700 {
+    color: #fbbf24 !important;
+  }
+
+  .dev-dark .text-rose-950,
+  .dev-dark .text-rose-900,
+  .dev-dark .text-rose-800,
+  .dev-dark .text-rose-700 {
+    color: #f87171 !important;
+  }
+
+  .dev-dark .border-slate-100,
+  .dev-dark .border-slate-200,
+  .dev-dark .border-slate-200\/90,
+  .dev-dark .border-slate-200\/80,
+  .dev-dark .border-slate-200\/75,
+  .dev-dark .border-slate-200\/70,
+  .dev-dark .border-slate-300,
+  .dev-dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+  .dev-dark .divide-y > :not([hidden]) ~ :not([hidden]) {
+    border-color: #292d35 !important;
+  }
+
+  .dev-dark .border-blue-200,
+  .dev-dark .border-blue-300 {
+    border-color: rgba(14, 165, 233, 0.35) !important;
+  }
+
+  .dev-dark .border-emerald-200,
+  .dev-dark .border-emerald-300 {
+    border-color: rgba(34, 197, 94, 0.35) !important;
+  }
+
+  .dev-dark .border-amber-200,
+  .dev-dark .border-amber-300 {
+    border-color: rgba(245, 158, 11, 0.35) !important;
+  }
+
+  .dev-dark .border-rose-200 {
+    border-color: rgba(239, 68, 68, 0.35) !important;
+  }
 }
 
-/* Refined iOS-style thin scrollbars */
+/* Minimal Dark Developer Scrollbar */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(60, 60, 67, 0.22);
+  background: #292d35;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(60, 60, 67, 0.36);
+  background: #3d4350;
 }
 
 /* Clean print / PDF layout */
@@ -109,6 +269,7 @@
   }
   body {
     background: white !important;
+    color: #0f172a !important;
   }
   .print-full-width {
     width: 100% !important;

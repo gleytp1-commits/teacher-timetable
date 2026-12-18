@@ -484,9 +484,13 @@ export interface ExcelImportSummary {
 }
 
 export interface ElectronAPI {
-  // App info
+  // App info & Window Controls
   getAppInfo: () => Promise<IpcResult<{ version: string; dbPath: string; userDataPath: string; platform: string }>>;
   openDataFolder: () => Promise<IpcResult<void>>;
+  windowMinimize?: () => Promise<IpcResult<void>>;
+  windowToggleMaximize?: () => Promise<IpcResult<boolean>>;
+  windowIsMaximized?: () => Promise<IpcResult<boolean>>;
+  windowClose?: () => Promise<IpcResult<void>>;
 
   // Teachers
   getTeachers: () => Promise<IpcResult<Teacher[]>>;

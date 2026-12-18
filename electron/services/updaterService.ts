@@ -68,6 +68,17 @@ export interface AboutProgramInfo {
 
 const LOCAL_CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.0',
+    build: 120,
+    release_date: '2026-12-18',
+    changes: [
+      'ปรับโฉมหน้าตาโปรแกรมเป็น Premium Dark Developer Dashboard (#0D0F12 / #141619 / #171A1F / #1D2128) สไตล์ macOS / VS Code / Linear',
+      'เพิ่ม Frameless Window + Custom Title Bar (Minimize / Maximize / Close) และ Layout 3 คอลัมน์แบบลากปรับขนาดได้พร้อม Right Inspector Tree View',
+      'ใช้ฟอนต์ SF Pro Display / SF Pro Text คู่กับ Sarabun / IBM Plex Sans Thai',
+      'เพิ่มระบบเพิ่มห้องเรียนแบบหลายห้องพร้อมกัน (Batch Add) และปุ่ม + เพิ่มห้อง บนหน้าตารางสอนหลัก',
+    ],
+  },
+  {
     version: '1.1.0',
     build: 110,
     release_date: '2026-12-18',
