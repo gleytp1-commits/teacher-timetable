@@ -485,3 +485,73 @@ html.ios-dark ::-webkit-scrollbar-thumb:hover {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {transition-duration:0s !important;animation-duration:.01ms !important;animation-iteration-count:1 !important;}
 }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .app-shell {animation:launch .32s ease-out;}
+  main[data-module] {animation:page-in .25s cubic-bezier(.18,.78,.28,1);}
+  .day-fill {transform-origin:bottom;animation:rise .62s cubic-bezier(.2,.85,.3,1);}
+  .progress-ring circle:last-child {animation:draw-ring .68s ease-out;}
+  .ios-action,.school-nav button,.mac-tools button {
+    transition:scale .32s cubic-bezier(.22,1.8,.38,1),background-color .15s,color .15s;
+  }
+  .ios-action:active,.school-nav button:active,.mac-tools button:active {scale:.96;transition-duration:.07s;}
+  .ios-action:active {transform:none;}
+  .switch-thumb {transition:transform .32s cubic-bezier(.22,1.55,.42,1);}
+  .ios-sheet::backdrop {animation:veil .18s ease-out;}
+  .update-popover {animation:sheet-in .24s ease-out;}
+  ::view-transition-old(root),::view-transition-new(root) {animation-duration:.26s;}
+  @keyframes launch {from {opacity:0;transform:scale(.982);}}
+  @keyframes page-in {from {opacity:0;transform:translateX(12px);}}
+  @keyframes rise {from {transform:scaleY(0);}}
+  @keyframes draw-ring {from {stroke-dashoffset:213.63;}}
+  @keyframes veil {from {opacity:0;}}
+}
+
+@media screen {
+  .school-nav .menu-children button[data-menu] .truncate {font-size:13px;}
+  .menu-children .nav-tile {background:transparent;color:var(--tile);box-shadow:none;}
+  .menu-children [aria-current] .nav-tile {color:white;}
+  .menu-children {animation:sheet-in .2s ease-out;}
+}
+
+.update-center {container-type:inline-size;}
+.update-hero {
+  position:relative;isolation:isolate;overflow:hidden;
+  display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;
+  padding:clamp(24px,4cqw,52px);gap:24px;min-height:284px;border-radius:28px;color:white;
+  background:radial-gradient(ellipse at 96% 105%,#46e2fc,transparent 44%),
+    radial-gradient(ellipse at 80% -10%,#997aff,transparent 53%),
+    linear-gradient(120deg,#101a47,#1939a8 56%,#3669ff);
+  box-shadow:0 12px 30px #1539ad1c;
+}
+.update-hero > div:last-child {flex:1;}
+.update-hero button.ios-action {background:#fff;color:#143aa7;height:40px;padding-inline:20px;}
+.update-hero button.ios-action:hover {background:#e2efff;}
+.update-emblem {
+  display:grid;place-items:center;position:relative;flex:none;
+  width:clamp(120px,17cqw,196px);aspect-ratio:1;margin-inline:6%;
+}
+.update-emblem::before,.update-emblem::after {
+  content:"";position:absolute;inset:-20%;border-radius:50%;
+  border:1px solid #fff4;box-shadow:0 0 0 30px #ffffff0b,0 0 0 31px #ffffff1a,0 0 0 68px #ffffff0a;
+}
+.update-emblem::after {inset:-10%;border:2px solid transparent;border-top-color:#fff9;box-shadow:none;transform:rotate(30deg);}
+.update-emblem > div {
+  display:grid;place-items:center;width:100%;aspect-ratio:1;border-radius:50%;position:relative;
+  border:1px solid #ffffffaa;background:linear-gradient(150deg,#ffffff87,#ffffff0d 53%,#ffffff42);
+  box-shadow:inset 0 3px 8px #fff6,inset 0 -10px 24px #afecff77,0 16px 45px #00166f47;
+}
+.update-emblem svg {width:58%;height:58%;filter:drop-shadow(0 5px 8px #233ab977);}
+@container (min-width:760px) {.update-details {grid-template-columns:1.35fr 1fr;}}
+@container (max-width:590px) {
+  .update-hero {flex-direction:column;padding:26px;align-items:flex-start;}
+  .update-emblem {width:66px;margin-left:auto;position:absolute;top:14px;right:0;}
+  .update-hero > div:last-child {width:100%;padding-top:58px;}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .update-emblem > div {animation:launch .48s ease-out;}
+  .update-hero:is([data-state=checking],[data-state=verifying],[data-state=downloading]) .update-emblem::after {
+    animation:orbit 2.4s linear infinite;
+  }
+  @keyframes orbit {to {transform:rotate(390deg);}}
+}

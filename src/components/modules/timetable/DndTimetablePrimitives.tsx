@@ -85,7 +85,7 @@ export function DraggableEntryCard({
           ? 'โหมดคัดลอก: ลากไปวางอีกช่องเพื่อทำสำเนา'
           : `${entry.subjectName}${entry.teacherName ? ` • ${entry.teacherName}` : ''}${entry.classroomName ? ` (${entry.classroomName})` : ''} — คลิกเพื่อแก้ไข หรือลากเพื่อย้าย`
       }
-      className={`group/card relative flex h-full min-h-[72px] cursor-grab items-stretch gap-2 overflow-hidden rounded-[12px] border px-2.5 py-2 text-left transition-all duration-150 select-none active:cursor-grabbing ${
+      className={`group/card relative flex h-full min-h-[72px] cursor-grab items-stretch gap-2 overflow-hidden rounded-[12px] border px-2.5 py-2 text-left transition-[opacity,box-shadow] duration-150 select-none active:cursor-grabbing ${
         isDragging
           ? 'opacity-30 shadow-none'
           : 'hover:-translate-y-[1px] hover:shadow-md'

@@ -1,5 +1,6 @@
 'use client';
 
+import { animate, useReducedMotion } from 'motion/react';
 import React, { useMemo, useState } from 'react';
 import {
   Users,
@@ -53,6 +54,21 @@ interface DashboardModuleProps {
   onExportPdf: () => void;
 }
 
+function Count({ value }: { value: number }) {
+  const reduced = useReducedMotion();
+  const [shown, setShown] = useState(0);
+  const last = React.useRef(0);
+  React.useEffect(() => {
+    if (reduced) { last.current = value; return; }
+    const playback = animate(last.current, value, {
+      duration: .64, ease: 'easeOut',
+      onUpdate(n) { last.current = Math.round(n); setShown(last.current); },
+    });
+    return () => playback.stop();
+  }, [value, reduced]);
+  return <span>{(reduced ? value : shown).toLocaleString()}</span>;
+}
+
 function CompletionRing({ percent }: { percent: number }) {
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
   const radius = 34;
@@ -84,7 +100,7 @@ function CompletionRing({ percent }: { percent: number }) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-[var(--ios-label)]">
-        <span className="text-xl font-bold leading-none tabular-nums">{clamped}%</span>
+        <span className="text-xl font-bold leading-none tabular-nums"><Count value={clamped} />%</span>
       </div>
     </div>
   );
@@ -336,7 +352,7 @@ export function DashboardModule({
                   className="mt-0.5 text-3xl font-bold tracking-tight tabular-nums"
                   style={{ color: 'var(--ios-label)' }}
                 >
-                  {item.value.toLocaleString()}
+                  <Count value={item.value} />
                 </div>
                 <p className="mt-1 text-[11.5px] leading-relaxed" style={{ color: 'var(--ios-label-3)' }}>
                   {item.sub}
@@ -400,7 +416,7 @@ export function DashboardModule({
                   style={{ background: 'var(--ios-surface-2)' }}
                 >
                   <div
-                    className="w-full rounded-lg transition-all duration-500"
+                    className="day-fill w-full rounded-lg transition-all duration-500"
                     style={{
                       height: `${day.count === 0 ? 0 : day.heightPercent}%`,
                       background: day.id === dayId

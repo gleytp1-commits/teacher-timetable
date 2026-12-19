@@ -181,6 +181,7 @@ export function TimetableModule({
 
   // Active drag state for DragOverlay & Real-time availability highlights
   const [activeDrag, setActiveDrag] = useState<LibraryDragData | EntryDragData | null>(null);
+  const dropTarget = useRef<string | number | null>(null);
   const ctrlPressedRef = useRef(false);
   const mutatingRef = useRef(false);
 
@@ -540,6 +541,7 @@ export function TimetableModule({
   }
 
   async function handleDragEnd(event: DragEndEvent) {
+    dropTarget.current = event.over?.id ?? null;
     const dragged = activeDrag;
     setActiveDrag(null);
 
@@ -1023,7 +1025,7 @@ export function TimetableModule({
   }
 
   return (
-    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => { dropTarget.current = null; setActiveDrag(null); }}>
       <div className="space-y-4">
         {/* Top Floating Control Bar */}
         <div className="no-print ios-card p-4">
@@ -1497,7 +1499,21 @@ export function TimetableModule({
       </div>
 
       {/* Floating DragOverlay for crisp visual feedback while dragging */}
-      <DragOverlay dropAnimation={null}>
+      <DragOverlay dropAnimation={async ({ dragOverlay, droppableContainers }) => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const id = dropTarget.current;
+        const target = id == null ? null : droppableContainers.get(id)?.node.current;
+        const rect = target?.getBoundingClientRect();
+        const { node } = dragOverlay;
+        const from = node.getBoundingClientRect();
+        const x = rect ? rect.left + (rect.width - from.width) / 2 - from.left : 0;
+        const y = rect ? rect.top + (rect.height - from.height) / 2 - from.top : 0;
+        await node.animate([
+          { translate: '0px 0px', opacity: 1 },
+          { translate: x + 'px ' + y + 'px', opacity: .8, offset: .72 },
+          { translate: x + 'px ' + y + 'px', opacity: 0 }
+        ], { duration: 190, easing: 'cubic-bezier(.2,.8,.3,1)' }).finished.catch(() => {});
+      }}>
         {activeDrag?.source === 'library' && (
           <div
             className="flex w-52 items-center gap-2.5 rounded-xl border-2 border-blue-500 bg-white p-3 shadow-2xl"

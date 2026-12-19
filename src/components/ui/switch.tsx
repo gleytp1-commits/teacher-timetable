@@ -24,7 +24,7 @@ export function Switch({ checked, onCheckedChange, disabled, className }: Switch
     >
       <span
         className={cn(
-          'pointer-events-none block h-6 w-6 rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.22)] transition-transform duration-200',
+          'pointer-events-none block h-6 w-6 rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.22)] switch-thumb transition-transform duration-200',
           checked ? 'translate-x-[20px]' : 'translate-x-0'
         )}
       />

@@ -13,11 +13,11 @@ import {
   Pause,
   Play,
   FileClock,
-  GraduationCap,
-  Clock,
+  ArrowUp,
+
   Server,
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -107,252 +107,99 @@ export function UpdateModule({ status, appVersion, schoolLogo, onNotify }: Updat
   const isPaused = status.state === 'paused';
   const isVerifying = status.state === 'verifying';
   const currentVer = appVersion || about?.currentVersion || status.currentVersion;
-  const latestVer = status.availableVersion || about?.latestVersion || currentVer;
-
+  const { state, availableVersion } = status;
+  const ready = state === 'downloaded';
+  const offer = state === 'available';
+  const busy = isDownloading || isPaused || isVerifying;
+  const failed = state === 'offline' || state === 'error';
+  const progress = Math.min(100, Math.max(0, status.progressPercent ?? 0));
+  const total = status.total || status.fileSizeBytes;
+  const labels = {
+    idle: 'ตรวจสอบเวอร์ชันใหม่', checking: 'กำลังตรวจสอบเวอร์ชัน',
+    available: 'มีเวอร์ชันใหม่', 'not-available': 'คุณใช้เวอร์ชันล่าสุดแล้ว',
+    downloading: 'กำลังดาวน์โหลด', paused: 'หยุดดาวน์โหลดชั่วคราว',
+    verifying: 'กำลังตรวจสอบไฟล์', downloaded: 'พร้อมติดตั้งแล้ว',
+    error: 'อัปเดตไม่สำเร็จ', offline: 'ไม่มีการเชื่อมต่อ',
+  };
+  const Glyph = state === 'offline' ? WifiOff : failed ? AlertCircle :
+    isChecking ? RefreshCw : isPaused ? Pause : isVerifying ? ShieldCheck :
+    ready || state === 'not-available' ? CheckCircle2 : isDownloading ? Download : ArrowUp;
+  const current = changelog.find(log => log.version === currentVer);
+  const notes = (offer || ready || busy) && status.releaseNotes;
+  const source = status.source === 'custom-server' ? 'เซิร์ฟเวอร์ที่กำหนดเอง' : 'GitHub Releases';
   return (
-    <div className="space-y-4">
-      {/* ABOUT PROGRAM & VERSION MANAGEMENT */}
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            {schoolLogo ? (
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border bg-white p-1.5 shadow-xs">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={schoolLogo} alt="App Logo" className="h-full w-full object-contain" />
-              </div>
-            ) : (
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm">
-                <GraduationCap className="h-7 w-7" />
-              </div>
-            )}
-            <div>
-              <CardTitle className="flex flex-wrap items-center gap-2 text-lg">
-                {about?.appName || 'Teacher Timetable'}
-                <Badge variant="outline" className="font-mono">
-                  v{currentVer}
-                </Badge>
-                {about?.buildNumber && (
-                  <Badge variant="secondary" className="font-mono text-[11px]">
-                    Build {about.buildNumber}
-                  </Badge>
-                )}
-              </CardTitle>
-              <CardDescription className="mt-0.5">
-                ระบบอัปเดตอัตโนมัติแบบ In-place (ไม่ต้องถอนการติดตั้ง ไม่ต้องเรียก Setup ใหม่ ข้อมูลเดิมไม่สูญหาย)
-              </CardDescription>
-            </div>
+    <div className="update-center mx-auto max-w-6xl space-y-5">
+      <section className="update-hero" data-state={state}>
+        <div className="update-emblem" aria-hidden="true">
+          <div key={state}><Glyph className={isChecking ? 'animate-spin' : ''} strokeWidth={1.8} /></div>
+        </div>
+        <div className="relative min-w-0 space-y-4">
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            {schoolLogo && <img alt="" src={schoolLogo} className="h-7 w-7 rounded-lg bg-white object-contain" />}
+            {about?.appName || 'Teacher Timetable'}
+            <span className="rounded-full bg-white/15 px-3 py-1 font-mono text-xs">v{currentVer}</span>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" onClick={() => setChangelogOpen(true)}>
-              <FileClock className="h-4 w-4" />
-              View Changelog
-            </Button>
-            <Button onClick={handleCheck} disabled={isChecking || isDownloading || isVerifying}>
-              <RefreshCw className={`h-4 w-4 ${isChecking ? 'animate-spin' : ''}`} />
-              {isChecking ? 'กำลังตรวจสอบ...' : 'Check for Updates'}
-            </Button>
+          <h1 role="status" className="break-words text-[clamp(22px,2.3vw,34px)] font-bold leading-snug">
+            {labels[state]}{(offer || ready || busy) && availableVersion && ' v' + availableVersion}
+          </h1>
+          {failed && <p className="break-words text-sm">{status.message || 'ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง'}</p>}
+          {ready && <p className="text-sm">บันทึกงานก่อนติดตั้ง โปรแกรมจะปิดและเปิดใหม่อีกครั้ง</p>}
+          {offer && <p className="text-sm">{[status.mandatory && 'จำเป็นต้องอัปเดต', status.availableBuild && 'Build ' + status.availableBuild,
+            total && formatBytes(total), status.releaseDate].filter(Boolean).join(' • ')}</p>}
+          {busy && !isVerifying && (
+            <div role="progressbar" aria-label="ดาวน์โหลด" aria-valuenow={progress} className="space-y-2">
+              <Progress value={progress} className="h-2 bg-white/20" indicatorClassName="bg-white" />
+              <div className="flex flex-wrap justify-between gap-2 text-xs tabular-nums">
+                <span>{Math.round(progress)}% · {formatBytes(status.transferred ?? 0)} / {total ? formatBytes(total) : '—'}</span>
+                {isDownloading && !!status.bytesPerSecond && <span>{formatBytes(status.bytesPerSecond)}/s</span>}
+              </div>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            {offer || ready ? (
+              dismissedUpdateCard ? <Button onClick={() => setDismissedUpdateCard(false)}>แสดงตัวเลือกอัปเดต</Button> :
+              <>
+                <Button onClick={ready ? handleInstall : handleDownload}>
+                  {ready ? <RotateCw size={16}/> : <Download size={16}/>}
+                  {ready ? 'ติดตั้งและเปิดใหม่' : 'ดาวน์โหลดอัปเดต'}
+                </Button>
+                {!status.mandatory && <button className="text-sm hover:underline" onClick={() => setDismissedUpdateCard(true)}>ไว้ทีหลัง</button>}
+              </>
+            ) : busy ? (
+              status.canPauseResume && !isVerifying && <Button onClick={isPaused ? handleResume : handlePause}>
+                {isPaused ? <Play size={16}/> : <Pause size={16}/>}{isPaused ? 'ดาวน์โหลดต่อ' : 'พักดาวน์โหลด'}
+              </Button>
+            ) : <Button disabled={isChecking} onClick={handleCheck}>
+              <RefreshCw size={16}/>{isChecking ? 'กำลังตรวจสอบ…' : failed ? 'ลองอีกครั้ง' : 'ตรวจสอบอัปเดต'}
+            </Button>}
           </div>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          {/* Version Info Grid (Section 5: About Program) */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            <div className="rounded-xl border bg-slate-50/70 p-3">
-              <p className="text-[11px] text-muted-foreground">Application Name</p>
-              <p className="mt-0.5 truncate text-xs font-bold text-slate-900">
-                {about?.appName || 'Teacher Timetable'}
-              </p>
-            </div>
-            <div className="rounded-xl border bg-slate-50/70 p-3">
-              <p className="text-[11px] text-muted-foreground">Current Version</p>
-              <p className="mt-0.5 font-mono text-xs font-bold text-blue-700">v{currentVer}</p>
-            </div>
-            <div className="rounded-xl border bg-slate-50/70 p-3">
-              <p className="text-[11px] text-muted-foreground">Latest Version</p>
-              <p className="mt-0.5 font-mono text-xs font-bold text-emerald-700">v{latestVer}</p>
-            </div>
-            <div className="rounded-xl border bg-slate-50/70 p-3">
-              <p className="text-[11px] text-muted-foreground">Build Number</p>
-              <p className="mt-0.5 font-mono text-xs font-bold text-slate-900">
-                #{about?.buildNumber || 105}
-              </p>
-            </div>
-            <div className="rounded-xl border bg-slate-50/70 p-3">
-              <p className="text-[11px] text-muted-foreground">Release Date</p>
-              <p className="mt-0.5 text-xs font-semibold text-slate-800">{about?.releaseDate || '2026-12-17'}</p>
-            </div>
-            <div className="rounded-xl border bg-slate-50/70 p-3">
-              <p className="text-[11px] text-muted-foreground">Last Update</p>
-              <p className="mt-0.5 truncate text-xs font-semibold text-slate-800">
-                {about?.lastUpdateAt ? formatThaiDateTime(about.lastUpdateAt) : 'ติดตั้งเริ่มต้น'}
-              </p>
-            </div>
-          </div>
-
-          {/* Update Source Indicator */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white px-3.5 py-2 text-xs text-slate-600">
-            <span className="flex items-center gap-1.5">
-              <Server className="h-3.5 w-3.5 text-blue-600" />
-              แหล่งอัปเดต: <strong>GitHub Releases (gleytp1-commits/teacher-timetable)</strong>
-            </span>
-            <span className="flex items-center gap-1.5">
-              <Clock className="h-3.5 w-3.5 text-slate-400" />
-              สถานะ: <strong>{status.message || 'พร้อมตรวจสอบอัปเดต'}</strong>
-            </span>
-          </div>
-
-          {/* Status Banners */}
-          {status.state === 'offline' && (
-            <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
-              <WifiOff className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-              <div className="text-sm">
-                <p className="font-semibold">ไม่สามารถตรวจสอบอัปเดตได้ (โหมดออฟไลน์)</p>
-                <p className="mt-0.5 text-xs text-amber-800">{status.message}</p>
-              </div>
-            </div>
-          )}
-
-          {status.state === 'error' && (
-            <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-900">
-              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
-              <div className="text-sm">
-                <p className="font-semibold">เกิดข้อผิดพลาดในการอัปเดต</p>
-                <p className="mt-0.5 text-xs text-rose-800">{status.message}</p>
-              </div>
-            </div>
-          )}
-
-          {(status.state === 'not-available' || status.state === 'idle') && (
-            <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-              <div className="text-sm">
-                <p className="font-semibold">เวอร์ชันปัจจุบัน: v{currentVer}</p>
-                <p className="mt-0.5 text-xs text-emerald-800">
-                  {status.message || 'กดปุ่ม "Check for Updates" เพื่อตรวจสอบเวอร์ชันใหม่'}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Modern Update Available Panel (Update Now / Later) */}
-          {status.state === 'available' && !dismissedUpdateCard && (
-            <div className="space-y-4 rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/90 to-indigo-50/50 p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
-                    <Sparkles className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-base font-bold text-blue-950">
-                      พบเวอร์ชันใหม่ v{status.availableVersion}
-                      {status.availableBuild ? ` (Build ${status.availableBuild})` : ''}
-                    </h3>
-                    <p className="text-xs text-blue-800">
-                      เวอร์ชันปัจจุบัน v{currentVer} → เวอร์ชันใหม่ v{status.availableVersion}
-                      {status.fileSizeBytes ? ` • ขนาดไฟล์ ${formatBytes(status.fileSizeBytes)}` : ''}
-                      {status.releaseDate ? ` • เผยแพร่ ${status.releaseDate}` : ''}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  {!status.mandatory && (
-                    <Button variant="outline" size="sm" onClick={() => setDismissedUpdateCard(true)}>
-                      Later
-                    </Button>
-                  )}
-                  <Button size="sm" onClick={handleDownload} className="bg-blue-600 hover:bg-blue-700">
-                    <Download className="h-4 w-4" />
-                    Update Now
-                  </Button>
-                </div>
-              </div>
-
-              {status.releaseNotes && (
-                <div className="rounded-xl border bg-white p-3.5 text-xs text-slate-700 whitespace-pre-wrap">
-                  <p className="mb-1.5 font-semibold text-slate-900">รายละเอียดการเปลี่ยนแปลง (Changelog):</p>
-                  {status.releaseNotes}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Downloading / Paused / Verifying Panel */}
-          {(isDownloading || isPaused || isVerifying) && (
-            <div className="space-y-3 rounded-2xl border border-blue-200 bg-blue-50/50 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
-                <span>
-                  {isVerifying
-                    ? 'กำลังตรวจสอบความสมบูรณ์ของไฟล์ (SHA-256 & Digital Signature)...'
-                    : isPaused
-                      ? `หยุดดาวน์โหลดชั่วคราว (v${status.availableVersion})`
-                      : `กำลังดาวน์โหลดเวอร์ชัน v${status.availableVersion}...`}
-                </span>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-blue-700">{status.progressPercent ?? 0}%</span>
-                  {status.canPauseResume && isDownloading && (
-                    <Button variant="outline" size="sm" className="h-7 text-xs" onClick={handlePause}>
-                      <Pause className="h-3.5 w-3.5" />
-                      Pause
-                    </Button>
-                  )}
-                  {status.canPauseResume && isPaused && (
-                    <Button size="sm" className="h-7 bg-blue-600 text-xs hover:bg-blue-700" onClick={handleResume}>
-                      <Play className="h-3.5 w-3.5" />
-                      Resume
-                    </Button>
-                  )}
-                </div>
-              </div>
-              <Progress value={status.progressPercent ?? 0} className="h-2.5" />
-              <div className="flex justify-between text-xs text-muted-foreground">
-                <span>
-                  {status.transferred ? formatBytes(status.transferred) : '0 B'} /{' '}
-                  {status.total ? formatBytes(status.total) : status.fileSizeBytes ? formatBytes(status.fileSizeBytes) : '-'}
-                </span>
-                <span>{status.bytesPerSecond && isDownloading ? `${formatBytes(status.bytesPerSecond)}/s` : ''}</span>
-              </div>
-            </div>
-          )}
-
-          {/* Downloaded & Ready for In-Place Install */}
-          {status.state === 'downloaded' && (
-            <div className="space-y-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-bold text-emerald-950">
-                    ดาวน์โหลดและตรวจสอบความถูกต้องของ v{status.availableVersion} เสร็จสมบูรณ์!
-                  </h3>
-                  <p className="mt-0.5 text-xs text-emerald-800">
-                    ระบบจะสำรองฐานข้อมูล SQLite อัตโนมัติ, อัปเดตไฟล์แบบ In-place (มี Rollback หากล้มเหลว) และเปิดโปรแกรมใหม่ทันที
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setDismissedUpdateCard(true)}>
-                    Later
-                  </Button>
-                  <Button onClick={handleInstall} className="bg-emerald-600 hover:bg-emerald-700">
-                    <RotateCw className="h-4 w-4" />
-                    Update Now &amp; Restart
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Security & Reliability Guarantees */}
-          <div className="flex items-start gap-3 rounded-xl border bg-slate-50 p-3.5 text-xs text-slate-600">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
-            <ul className="list-disc space-y-1 pl-4">
-              <li>เชื่อมต่อผ่าน HTTPS และตรวจสอบความสมบูรณ์ด้วย SHA-256 / Digital Signature ทุกครั้งก่อนติดตั้ง</li>
-              <li>ไม่เขียนทับไฟล์ขณะโปรแกรมทำงาน ปิดโปรแกรมอย่างปลอดภัยก่อนอัปเดตเฉพาะไฟล์ที่เปลี่ยนแปลง</li>
-              <li>สำรองฐานข้อมูลและไฟล์ระบบอัตโนมัติ พร้อมระบบ Rollback กลับเวอร์ชันเดิมทันทีหากอัปเดตล้มเหลว</li>
-              <li>แยกไฟล์โปรแกรม ฐานข้อมูล (data/) และไฟล์ตั้งค่า (config/) ออกจากกัน ข้อมูลผู้ใช้ไม่สูญหาย</li>
-            </ul>
-          </div>
-        </CardContent>
-      </Card>
-
+        </div>
+      </section>
+      <div className="update-details grid gap-5">
+        <Card className="p-5">
+          <h2 className="flex items-center gap-2 text-lg"><Sparkles size={19} className="text-[var(--ios-blue)]"/>
+            มีอะไรใหม่ใน v{notes ? availableVersion : currentVer}
+          </h2>
+          {notes ? <p className="my-4 whitespace-pre-wrap break-words text-sm">{notes}</p> :
+            <ul className="my-3 divide-y text-sm">
+              {current?.changes.map((change,i) => <li className="flex items-start gap-3 py-3" key={i}>
+                <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-[var(--ios-blue)]"/>{change}
+              </li>)}
+              {!current && <li className="py-3">ยังไม่มีรายละเอียดเวอร์ชันนี้</li>}
+            </ul>}
+          <Button variant="secondary" onClick={() => setChangelogOpen(true)}><FileClock size={16}/>ประวัติทุกเวอร์ชัน</Button>
+        </Card>
+        <Card className="p-5">
+          <h2 className="flex items-center gap-2 text-lg"><Server size={18} className="text-[var(--ios-blue)]"/>ข้อมูลโปรแกรม</h2>
+          <dl className="mt-3 divide-y text-sm">
+            {[['เวอร์ชันที่ใช้','v' + currentVer],['หมายเลขบิลด์',about?.buildNumber],['วันที่เผยแพร่',current?.release_date || about?.releaseDate],
+              ['อัปเดตครั้งล่าสุด',about?.lastUpdateAt ? formatThaiDateTime(about.lastUpdateAt) : 'ติดตั้งครั้งแรก'],['แหล่งอัปเดต',source]
+            ].map(([label,value]) => <div key={label} className="flex flex-wrap justify-between gap-2 py-3">
+              <dt className="text-[var(--ios-label-2)]">{label}</dt><dd className="font-semibold">{value || '—'}</dd>
+            </div>)}
+          </dl>
+        </Card>
+      </div>
       {/* Changelog Modal */}
       <Dialog open={changelogOpen} onOpenChange={setChangelogOpen} title="ประวัติการอัปเดต (Changelog)">
         <div className="max-h-[420px] space-y-4 overflow-y-auto pr-1">
