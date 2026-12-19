@@ -68,6 +68,14 @@ export interface AboutProgramInfo {
 
 const LOCAL_CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.7',
+    build: 127,
+    release_date: '2026-12-19',
+    changes: [
+      'แก้การโหลด CSS และ JavaScript บน Windows เพื่อให้หน้าจอ ปุ่ม และเลขเวอร์ชันแสดงผลถูกต้องเมื่อเปิดโปรแกรมแบบออฟไลน์',
+    ],
+  },
+  {
     version: '1.2.6',
     build: 126,
     release_date: '2026-12-19',

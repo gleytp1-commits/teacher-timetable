@@ -41,7 +41,15 @@ jobs:
       - name: Build application (Next.js + Electron)
         run: npm run build
 
+      - name: Verify offline dashboard in packaged Electron
+        timeout-minutes: 5
+        run: |
+          npx electron-builder --win --x64 --dir --publish never
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $test = Start-Process -FilePath '.\release\win-unpacked\Teacher Timetable.exe' -ArgumentList '--smoke-test-ui' -WindowStyle Hidden -PassThru -Wait
+          if ($test.ExitCode -ne 0) { throw 'Offline dashboard failed to load styles or app version' }
+
       - name: Build & Publish Windows Installer (Setup.exe) to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --win --x64 --publish always
+        run: npx electron-builder --win --x64 --prepackaged release/win-unpacked --publish always

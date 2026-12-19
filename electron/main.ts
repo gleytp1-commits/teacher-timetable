@@ -33,6 +33,11 @@ import { initConfigStore } from './services/configService';
 import { performFactoryReset, type FactoryResetRequest } from './services/resetService';
 
 let mainWindow: BrowserWindow | null = null;
+const smokeTest = process.argv.includes('--smoke-test-ui');
+if (smokeTest) {
+  const profile = fs.mkdtempSync(path.join(app.getPath('temp'), 'timetable-ui-'));
+  app.setPath('userData', profile);
+}
 
 function localDateIso(): string {
   const now = new Date();
@@ -69,11 +74,11 @@ function registerOfflineStaticProtocol(): void {
 
     // Prevent directory traversal outside outDir
     const resolvedOutDir = path.resolve(outDir);
-    const safeRelative = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');
-    let filePath = path.resolve(resolvedOutDir, safeRelative);
+    // URL paths start with /, which would reset path.resolve to the drive root.
+    let filePath = path.resolve(resolvedOutDir, '.' + pathname);
     const relCheck = path.relative(resolvedOutDir, filePath);
     if (relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
-      filePath = path.join(resolvedOutDir, 'index.html');
+      return new Response(null, { status: 404 });
     }
 
     if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
@@ -82,8 +87,10 @@ function registerOfflineStaticProtocol(): void {
       const htmlCandidate = `${filePath}.html`;
       if (fs.existsSync(htmlCandidate)) {
         filePath = htmlCandidate;
-      } else {
+      } else if (!path.extname(filePath)) {
         filePath = path.join(outDir, 'index.html');
+      } else {
+        return new Response(null, { status: 404 });
       }
     }
 
@@ -497,7 +504,7 @@ async function createMainWindow(): Promise<void> {
   });
 
   mainWindow.once('ready-to-show', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+    if (!smokeTest && mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
   });
 
   mainWindow.on('closed', () => {
@@ -512,11 +519,32 @@ async function createMainWindow(): Promise<void> {
     return { action: 'deny' };
   });
 
-  const isDev = !app.isPackaged && process.env.NODE_ENV !== 'production';
+  const isDev = !smokeTest && !app.isPackaged && process.env.NODE_ENV !== 'production';
   if (isDev) {
     await mainWindow.loadURL('http://localhost:3000');
   } else {
     await mainWindow.loadURL('app://timetable/index.html');
+  }
+
+  if (smokeTest) {
+    const contents = mainWindow.webContents;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 250));
+      const ready = await contents.executeJavaScript(`
+        Array.from(document.querySelectorAll('aside')).some(el =>
+          getComputedStyle(el).display === 'flex' &&
+          el.innerText.includes(${JSON.stringify('v' + app.getVersion())})
+        ) && document.querySelector('.overview') !== null
+      `);
+      if (ready) {
+        const screenshot = await contents.capturePage();
+        fs.writeFileSync(path.join(app.getPath('userData'), 'dashboard.png'), screenshot.toPNG());
+        app.exit(0);
+        return;
+      }
+    }
+    app.exit(1);
+    return;
   }
 
   initAutoUpdater(mainWindow);
@@ -558,6 +586,7 @@ if (!gotTheLock) {
       const logPath = path.join(app.getPath('userData'), 'startup-error.log');
       fs.mkdirSync(path.dirname(logPath), { recursive: true });
       fs.writeFileSync(logPath, String(err instanceof Error ? err.stack : err));
+      if (smokeTest) return app.exit(1);
       dialog.showErrorBox('Startup Error', String(err instanceof Error ? err.message : err));
       app.quit();
     }
