@@ -60,14 +60,14 @@ function CompletionRing({ percent }: { percent: number }) {
   const strokeDashoffset = circumference - (clamped / 100) * circumference;
 
   return (
-    <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
-      <svg className="h-24 w-24 -rotate-90" viewBox="0 0 84 84">
+    <div className="progress-ring relative flex h-28 w-28 shrink-0 items-center justify-center">
+      <svg className="h-full w-full -rotate-90" viewBox="0 0 84 84">
         <circle
           cx="42"
           cy="42"
           r={radius}
           fill="none"
-          stroke="rgba(255,255,255,0.22)"
+          stroke="var(--ios-surface-3)"
           strokeWidth="7"
         />
         <circle
@@ -75,7 +75,7 @@ function CompletionRing({ percent }: { percent: number }) {
           cy="42"
           r={radius}
           fill="none"
-          stroke="#ffffff"
+          stroke="var(--ios-blue)"
           strokeWidth="7"
           strokeLinecap="round"
           strokeDasharray={circumference}
@@ -83,9 +83,8 @@ function CompletionRing({ percent }: { percent: number }) {
           style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.22, 1, 0.36, 1)' }}
         />
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-white">
-        <span className="text-lg font-bold leading-none tabular-nums">{clamped}%</span>
-        <span className="mt-0.5 text-[10px] font-medium text-white/80">ความครบ</span>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-[var(--ios-label)]">
+        <span className="text-xl font-bold leading-none tabular-nums">{clamped}%</span>
       </div>
     </div>
   );
@@ -221,48 +220,32 @@ export function DashboardModule({
   ];
 
   const quickShortcuts = [
-    { id: 'autogenerate', label: 'จัดตารางอัตโนมัติ', desc: 'OR-Tools AI', icon: Wand2, color: '#AF52DE' },
+    { id: 'autogenerate', label: 'จัดตารางอัตโนมัติ', desc: 'สร้างตารางสอน', icon: Wand2, color: '#AF52DE' },
     { id: 'substitutes', label: 'จัดครูสอนแทน', desc: 'หาครูว่างทันที', icon: UserCheck, color: '#34C759' },
     { id: 'bulkexport', label: 'ส่งออก PDF/PNG', desc: 'รวมทุกครู/ห้อง', icon: FileDown, color: '#5856D6' },
     { id: 'excelimport', label: 'นำเข้า Excel', desc: 'เพิ่มทั้งโรงเรียน', icon: Upload, color: '#30B0C7' },
     { id: 'timeslots', label: 'เวลาเรียน', desc: `${teachingSlots.length} คาบสอน/วัน`, icon: Clock, color: '#FF9500' },
-    { id: 'backup', label: 'สำรองข้อมูล', desc: 'SQLite Backup', icon: DatabaseBackup, color: '#007AFF' },
+    { id: 'backup', label: 'สำรองข้อมูล', desc: 'เก็บสำเนาฐานข้อมูล', icon: DatabaseBackup, color: '#007AFF' },
   ];
 
   return (
     <div className="overview space-y-4">
-      <section className="school-summary relative overflow-hidden rounded-2xl p-6 text-white">
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
-          <div className="flex min-w-0 items-center gap-4">
-            {settings.schoolLogo ? (
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/30 bg-white/95 p-1.5 shadow-md">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={settings.schoolLogo}
-                  alt="โลโก้โรงเรียน"
-                  className="h-full w-full object-contain"
-                />
-              </div>
-            ) : (
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/15 backdrop-blur-md">
-                <School className="h-8 w-8 text-white" />
-              </div>
-            )}
-
-            <div className="min-w-0">
+      <section className="school-summary">
+        <div className="school-banner relative flex flex-col justify-center overflow-hidden rounded-[22px] p-6 text-white">
+          <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/18 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-black/15 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm">
                   <Sparkles className="h-3 w-3" />
                   {activeSemester?.name || 'ภาคเรียนที่ 1'} ปีการศึกษา {activeYear?.year || '-'}
                 </span>
                 {todayInfo && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-black/15 px-2.5 py-0.5 text-[11px] font-medium text-white/90">
-                    วัน{todayInfo.name}
+                  <span className="inline-flex items-center gap-1 rounded-full bg-black/20 px-2.5 py-0.5 text-[11px] font-medium text-white/90">
+                    วัน{todayInfo.name} {new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long' })}
                   </span>
                 )}
               </div>
 
-              <h1 className="mt-1.5 break-words text-2xl font-bold tracking-tight text-white">
+              <h1 className="mt-2 break-words text-[26px] font-bold leading-snug text-white">
                 {settings.schoolName}
               </h1>
               <p className="mt-0.5 text-[13px] text-white/80">
@@ -272,7 +255,7 @@ export function DashboardModule({
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
-                  className="h-8 rounded-lg bg-[#d6f699] px-4 text-xs font-semibold text-[#153f36] shadow-sm hover:bg-white/90"
+                  className="h-8 rounded-lg bg-[#ffffff] px-4 text-xs font-semibold text-[#0057c8] shadow-sm hover:bg-white/90"
                   onClick={() => onNavigate('timetable')}
                 >
                   <CalendarDays className="h-3.5 w-3.5" />
@@ -288,7 +271,7 @@ export function DashboardModule({
                 </Button>
                 <Button
                   size="sm"
-                  className="h-8 rounded-lg border border-white/25 bg-black/15 px-3 text-xs font-medium text-white/95 hover:bg-black/25"
+                  className="h-8 rounded-lg border border-white/25 bg-black/30 px-3 text-xs font-medium text-white/95 hover:bg-black/25"
                   onClick={onExportPdf}
                 >
                   <Printer className="h-3.5 w-3.5" />
@@ -296,7 +279,7 @@ export function DashboardModule({
                 </Button>
                 <Button
                   size="sm"
-                  className="h-8 rounded-lg border border-white/25 bg-black/15 px-3 text-xs font-medium text-white/95 hover:bg-black/25"
+                  className="h-8 rounded-lg border border-white/25 bg-black/20 px-3 text-xs font-medium text-white/95 hover:bg-black/25"
                   onClick={onExportExcel}
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" />
@@ -306,18 +289,13 @@ export function DashboardModule({
             </div>
           </div>
 
-          {/* Completion Ring Widget */}
-          <div className="flex items-center gap-4 rounded-2xl border border-white/20 bg-[#0b342f]/60 px-4 py-3 backdrop-blur-md">
-            <CompletionRing percent={completionPercent} />
-            <div className="space-y-1 text-xs">
-              <p className="font-semibold text-white">ความคืบหน้าตาราง</p>
-              <p className="text-white/80 tabular-nums">
-                จัดแล้ว <strong className="text-white">{entries.length}</strong> คาบ
-              </p>
-              <p className="text-white/75 tabular-nums">
-                จากทั้งหมด {totalWeeklyCapacity || 0} ช่อง
-              </p>
-            </div>
+        <div className="progress-widget flex flex-col items-center justify-center gap-2 border bg-[var(--ios-surface)] p-4">
+          <CompletionRing percent={completionPercent} />
+          <div className="text-center">
+            <h2 className="text-sm font-semibold">ความคืบหน้าตาราง</h2>
+            <p className="mt-1 text-xs tabular-nums text-[var(--ios-label-2)]">
+              จัดแล้ว <strong className="text-[var(--ios-blue)]">{entries.length}</strong> จาก {totalWeeklyCapacity || 0} ช่อง
+            </p>
           </div>
         </div>
       </section>
@@ -339,7 +317,7 @@ export function DashboardModule({
             >
               <div className="shrink-0">
                 <div
-                  className="flex h-10 w-10 items-center justify-center rounded-[12px] transition-transform duration-200 group-hover:scale-105"
+                  className="flex h-9 w-9 items-center justify-center rounded-[12px] transition-transform duration-200 group-hover:scale-105"
                   style={{ background: item.accentBg, color: item.accent }}
                 >
                   <Icon className="h-5 w-5" />
@@ -360,7 +338,7 @@ export function DashboardModule({
                 >
                   {item.value.toLocaleString()}
                 </div>
-                <p className="mt-1 truncate text-[11.5px]" style={{ color: 'var(--ios-label-3)' }}>
+                <p className="mt-1 text-[11.5px] leading-relaxed" style={{ color: 'var(--ios-label-3)' }}>
                   {item.sub}
                 </p>
               </div>
@@ -373,7 +351,7 @@ export function DashboardModule({
       <div className="overview-row grid gap-4">
         {/* Weekly Distribution Chart */}
         <div
-          className="flex flex-col justify-between rounded-xl border p-5 lg:col-span-7"
+          className="flex flex-col justify-between rounded-xl border p-5"
           style={{
             background: 'var(--ios-surface)',
             borderColor: 'var(--ios-border)',
@@ -427,7 +405,7 @@ export function DashboardModule({
                       height: `${day.count === 0 ? 0 : day.heightPercent}%`,
                       background: day.id === dayId
                         ? 'var(--ios-blue)'
-                        : '#72b5a6',
+                        : 'linear-gradient(#60caff,#2978fa)',
                     }}
                   />
                 </div>
@@ -437,7 +415,7 @@ export function DashboardModule({
                   }`}
                   style={
                     day.id === dayId
-                      ? { background: 'var(--ios-blue)' }
+                      ? { background: '#006adc' }
                       : { color: 'var(--ios-label-2)' }
                   }
                 >
@@ -450,7 +428,7 @@ export function DashboardModule({
 
         {/* Today's Schedule Snapshot */}
         <div
-          className="flex flex-col rounded-xl border p-5 lg:col-span-5"
+          className="flex flex-col rounded-xl border p-5"
           style={{
             background: 'var(--ios-surface)',
             borderColor: 'var(--ios-border)',
@@ -539,7 +517,7 @@ export function DashboardModule({
       <div className="overview-row grid gap-4">
         {/* Teacher Workload Leaderboard */}
         <div
-          className="rounded-xl border p-5 lg:col-span-7"
+          className="rounded-xl border p-5"
           style={{
             background: 'var(--ios-surface)',
             borderColor: 'var(--ios-border)',
@@ -557,30 +535,21 @@ export function DashboardModule({
 
             <div className="flex items-center gap-2">
               <div
-                className="inline-flex rounded-full p-0.5 text-[11px] font-semibold"
-                style={{ background: 'var(--ios-surface-2)' }}
+                className="ios-segments text-xs font-semibold"
               >
                 <button
                   type="button"
                   onClick={() => setWorkloadFilter('all')}
-                  className="rounded-full px-2.5 py-1 transition"
-                  style={
-                    workloadFilter === 'all'
-                      ? { background: 'var(--ios-surface)', color: 'var(--ios-label)' }
-                      : { color: 'var(--ios-label-2)' }
-                  }
+                  aria-pressed={workloadFilter === 'all'}
+                  className="px-3 py-1.5 transition"
                 >
                   ทั้งหมด ({workload.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setWorkloadFilter('overloaded')}
-                  className="rounded-full px-2.5 py-1 transition"
-                  style={
-                    workloadFilter === 'overloaded'
-                      ? { background: 'var(--ios-red)', color: '#ffffff' }
-                      : { color: overloadedTeachers.length > 0 ? 'var(--ios-red)' : 'var(--ios-label-2)' }
-                  }
+                  aria-pressed={workloadFilter === 'overloaded'}
+                  className="px-3 py-1.5 transition"
                 >
                   เกินเกณฑ์ ({overloadedTeachers.length})
                 </button>
@@ -671,7 +640,7 @@ export function DashboardModule({
 
         {/* Right: Quick Launchpad + System Health */}
         <div
-          className="flex flex-col justify-between rounded-xl border p-5 lg:col-span-5"
+          className="flex flex-col justify-between rounded-xl border p-5"
           style={{
             background: 'var(--ios-surface)',
             borderColor: 'var(--ios-border)',
@@ -679,7 +648,7 @@ export function DashboardModule({
         >
           <div>
             <h2 className="text-[15px] font-bold" style={{ color: 'var(--ios-label)' }}>
-              เมนูด่วน (Quick Actions)
+              เมนูด่วน
             </h2>
             <p className="mt-0.5 text-xs" style={{ color: 'var(--ios-label-2)' }}>
               เข้าถึงเครื่องมือจัดการตารางสอนได้ในคลิกเดียว

@@ -3,22 +3,22 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-all duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ios-blue)]/40 disabled:pointer-events-none disabled:opacity-45',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-all duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ios-blue)]/40 disabled:pointer-events-none disabled:opacity-45',
   {
     variants: {
       variant: {
-        default: 'bg-[var(--ios-blue)] text-white shadow-sm hover:bg-[var(--ios-blue-hover)]',
+        default: 'bg-[#006adc] text-white shadow-sm hover:bg-[var(--ios-blue-hover)]',
         destructive: 'bg-[var(--ios-red)] text-white shadow-[0_2px_10px_rgba(255,59,48,0.25)] hover:opacity-90',
         outline: 'border border-[var(--ios-border)] bg-[var(--ios-surface)] text-[var(--ios-label)] hover:bg-[var(--ios-surface-2)]',
-        secondary: 'bg-[var(--ios-surface-3)]/80 text-[var(--ios-label)] hover:bg-[var(--ios-surface-3)]',
+        secondary: 'bg-[var(--ios-surface-3)] text-[var(--ios-label)] hover:bg-[var(--ios-surface-3)]',
         ghost: 'text-[var(--ios-label-2)] hover:bg-[var(--ios-surface-3)]/60 hover:text-[var(--ios-label)]',
         link: 'text-[var(--ios-blue)] underline-offset-4 hover:underline',
       },
       size: {
         default: 'h-9 px-4 py-2',
-        sm: 'h-8 rounded-lg px-3 text-xs',
-        lg: 'h-11 rounded-lg px-6 text-sm',
-        icon: 'h-8 w-8 rounded-lg',
+        sm: 'h-8 rounded-full px-3 text-xs',
+        lg: 'h-11 rounded-full px-6 text-sm',
+        icon: 'h-8 w-8 rounded-full',
       },
     },
     defaultVariants: {

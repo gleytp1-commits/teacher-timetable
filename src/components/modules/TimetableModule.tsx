@@ -1026,7 +1026,7 @@ export function TimetableModule({
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
       <div className="space-y-4">
         {/* Top Floating Control Bar */}
-        <div className="no-print rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
+        <div className="no-print ios-card p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Left: Sidebar toggle + View Switcher + Selector */}
             <div className="flex flex-wrap items-center gap-2.5">
@@ -1044,7 +1044,7 @@ export function TimetableModule({
                 )}
               </Button>
 
-              <div className="inline-flex rounded-xl bg-slate-100/90 p-1">
+              <div className="ios-segments">
                 {(
                   [
                     { id: 'teacher', label: 'ครูผู้สอน', icon: User },
@@ -1057,6 +1057,7 @@ export function TimetableModule({
                   return (
                     <button
                       key={tab.id}
+                      aria-pressed={active}
                       type="button"
                       onClick={() => {
                         setViewMode(tab.id);

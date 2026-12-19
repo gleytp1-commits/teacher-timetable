@@ -160,14 +160,14 @@ export function RightInspectorPanel({
             <button
               type="button"
               onClick={() => toggleGroup('classrooms')}
-              className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8] hover:bg-[#1D2128] hover:text-[#F8FAFC]"
+              className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ios-label-2)] hover:bg-[var(--ios-surface-3)] hover:text-[var(--ios-label)]"
             >
               <span className="flex items-center gap-1.5">
                 {expanded.classrooms ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                 <School className="h-3.5 w-3.5 text-[#0EA5E9]" />
                 ห้องเรียน
               </span>
-              <span className="font-mono text-[10px] text-[#64748B]">{filteredClassrooms.length}</span>
+              <span className="font-mono text-[10px] text-[var(--ios-label-3)]">{filteredClassrooms.length}</span>
             </button>
             {expanded.classrooms && (
               <div className="mt-0.5 space-y-0.5 pl-4">
@@ -181,12 +181,12 @@ export function RightInspectorPanel({
                       onDoubleClick={() => onNavigateTab('timetable')}
                       className={`flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left transition ${
                         isSel
-                          ? 'bg-[#0EA5E9]/15 text-[#38BDF8]'
-                          : 'text-[#CBD5E1] hover:bg-[#1D2128]'
+                          ? 'bg-[hsl(var(--accent))] text-[var(--ios-blue)]'
+                          : 'text-[var(--ios-label)] hover:bg-[var(--ios-surface-3)]'
                       }`}
                     >
                       <span className="truncate font-medium">ห้อง {c.name}</span>
-                      <span className="font-mono text-[10px] text-[#64748B]">
+                      <span className="font-mono text-[10px] text-[var(--ios-label-3)]">
                         {countsByClass.get(c.id) || 0} คาบ
                       </span>
                     </button>
@@ -203,14 +203,14 @@ export function RightInspectorPanel({
             <button
               type="button"
               onClick={() => toggleGroup('teachers')}
-              className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8] hover:bg-[#1D2128] hover:text-[#F8FAFC]"
+              className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ios-label-2)] hover:bg-[var(--ios-surface-3)] hover:text-[var(--ios-label)]"
             >
               <span className="flex items-center gap-1.5">
                 {expanded.teachers ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                 <Users className="h-3.5 w-3.5 text-[#8B5CF6]" />
                 ครูผู้สอน
               </span>
-              <span className="font-mono text-[10px] text-[#64748B]">{filteredTeachers.length}</span>
+              <span className="font-mono text-[10px] text-[var(--ios-label-3)]">{filteredTeachers.length}</span>
             </button>
             {expanded.teachers && (
               <div className="mt-0.5 space-y-0.5 pl-4">
@@ -224,8 +224,8 @@ export function RightInspectorPanel({
                       onDoubleClick={() => onNavigateTab('teachers')}
                       className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left transition ${
                         isSel
-                          ? 'bg-[#8B5CF6]/15 text-[#C4B5FD]'
-                          : 'text-[#CBD5E1] hover:bg-[#1D2128]'
+                          ? 'bg-[hsl(var(--accent))] text-[var(--ios-blue)]'
+                          : 'text-[var(--ios-label)] hover:bg-[var(--ios-surface-3)]'
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-1.5">
@@ -235,7 +235,7 @@ export function RightInspectorPanel({
                           {t.firstName} {t.lastName}
                         </span>
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] text-[#64748B]">
+                      <span className="shrink-0 font-mono text-[10px] text-[var(--ios-label-3)]">
                         {countsByTeacher.get(t.id) || 0}/{t.maxPeriodsPerWeek}
                       </span>
                     </button>
@@ -252,14 +252,14 @@ export function RightInspectorPanel({
             <button
               type="button"
               onClick={() => toggleGroup('subjects')}
-              className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8] hover:bg-[#1D2128] hover:text-[#F8FAFC]"
+              className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--ios-label-2)] hover:bg-[var(--ios-surface-3)] hover:text-[var(--ios-label)]"
             >
               <span className="flex items-center gap-1.5">
                 {expanded.subjects ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                 <BookOpen className="h-3.5 w-3.5 text-[#22C55E]" />
                 รายวิชา
               </span>
-              <span className="font-mono text-[10px] text-[#64748B]">{filteredSubjects.length}</span>
+              <span className="font-mono text-[10px] text-[var(--ios-label-3)]">{filteredSubjects.length}</span>
             </button>
             {expanded.subjects && (
               <div className="mt-0.5 space-y-0.5 pl-4">
@@ -273,15 +273,15 @@ export function RightInspectorPanel({
                       onDoubleClick={() => onNavigateTab('subjects')}
                       className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left transition ${
                         isSel
-                          ? 'bg-[#22C55E]/15 text-[#4ADE80]'
-                          : 'text-[#CBD5E1] hover:bg-[#1D2128]'
+                          ? 'bg-[hsl(var(--accent))] text-[var(--ios-blue)]'
+                          : 'text-[var(--ios-label)] hover:bg-[var(--ios-surface-3)]'
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-1.5">
                         <span className="h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: s.color }} />
                         <span className="truncate">{s.name}</span>
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] text-[#64748B]">{s.periodsPerWeek} ชม.</span>
+                      <span className="shrink-0 font-mono text-[10px] text-[var(--ios-label-3)]">{s.periodsPerWeek} ชม.</span>
                     </button>
                   );
                 })}

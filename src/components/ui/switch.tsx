@@ -17,14 +17,14 @@ export function Switch({ checked, onCheckedChange, disabled, className }: Switch
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        'relative inline-flex h-[26px] w-[46px] shrink-0 cursor-pointer items-center rounded-full p-[2px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ios-blue)]/40 disabled:cursor-not-allowed disabled:opacity-50',
-        checked ? 'bg-[var(--ios-green)]' : 'bg-[var(--ios-surface-3)]',
+        'relative inline-flex h-[28px] w-[48px] shrink-0 cursor-pointer items-center rounded-full p-[2px] transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ios-blue)]/40 disabled:cursor-not-allowed disabled:opacity-50',
+        checked ? 'bg-[var(--ios-green)]' : 'bg-[#898994]/40',
         className
       )}
     >
       <span
         className={cn(
-          'pointer-events-none block h-[22px] w-[22px] rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.22)] transition-transform duration-200',
+          'pointer-events-none block h-6 w-6 rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.22)] transition-transform duration-200',
           checked ? 'translate-x-[20px]' : 'translate-x-0'
         )}
       />

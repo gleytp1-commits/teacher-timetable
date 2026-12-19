@@ -31,7 +31,6 @@ import {
   Search,
   Plus,
   Minus,
-  Square,
   X,
   Sun,
   Moon,
@@ -90,27 +89,28 @@ type NavTab =
   | 'updates';
 
 const NAV_ITEMS: {
+  color: string;
   id: NavTab;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   group: string;
 
 }[] = [
-  { id: 'dashboard', label: 'ภาพรวม', icon: LayoutDashboard, group: 'หลัก' },
-  { id: 'timetable', label: 'ตารางสอน', icon: CalendarDays, group: 'หลัก' },
-  { id: 'autogenerate', label: 'จัดตารางอัตโนมัติ', icon: Wand2, group: 'หลัก' },
-  { id: 'substitutes', label: 'จัดครูสอนแทน', icon: UserCheck, group: 'หลัก' },
-  { id: 'bulkexport', label: 'ส่งออก PDF / PNG รวม', icon: FileDown, group: 'หลัก' },
-  { id: 'workload', label: 'รายงานภาระงานสอน', icon: BarChart3, group: 'หลัก' },
-  { id: 'excelimport', label: 'นำเข้าจาก Excel', icon: Upload, group: 'ข้อมูลพื้นฐาน' },
-  { id: 'teachers', label: 'จัดการครู', icon: Users, group: 'ข้อมูลพื้นฐาน' },
-  { id: 'subjects', label: 'จัดการรายวิชา', icon: BookOpen, group: 'ข้อมูลพื้นฐาน' },
-  { id: 'classrooms', label: 'จัดการห้องเรียน', icon: School, group: 'ข้อมูลพื้นฐาน' },
-  { id: 'timeslots', label: 'จัดการเวลาเรียน', icon: Clock, group: 'ข้อมูลพื้นฐาน' },
-  { id: 'years', label: 'จัดการปีการศึกษา', icon: CalendarRange, group: 'ข้อมูลพื้นฐาน' },
-  { id: 'backup', label: 'สำรองและกู้คืนข้อมูล', icon: DatabaseBackup, group: 'ระบบ' },
-  { id: 'settings', label: 'ตั้งค่าโปรแกรม', icon: Settings, group: 'ระบบ' },
-  { id: 'updates', label: 'ตรวจสอบเวอร์ชัน', icon: RefreshCw, group: 'ระบบ' },
+  { id: 'dashboard', label: 'ภาพรวม', icon: LayoutDashboard, color: '#007aff', group: 'หลัก' },
+  { id: 'timetable', label: 'ตารางสอน', icon: CalendarDays, color: '#ff375f', group: 'หลัก' },
+  { id: 'autogenerate', label: 'จัดตารางอัตโนมัติ', icon: Wand2, color: '#9651df', group: 'หลัก' },
+  { id: 'substitutes', label: 'จัดครูสอนแทน', icon: UserCheck, color: '#18ad60', group: 'หลัก' },
+  { id: 'bulkexport', label: 'ส่งออก PDF / PNG รวม', icon: FileDown, color: '#008cbe', group: 'หลัก' },
+  { id: 'workload', label: 'รายงานภาระงานสอน', icon: BarChart3, color: '#ff8800', group: 'หลัก' },
+  { id: 'excelimport', label: 'นำเข้าจาก Excel', icon: Upload, color: '#13a567', group: 'ข้อมูลพื้นฐาน' },
+  { id: 'teachers', label: 'จัดการครู', icon: Users, color: '#007aff', group: 'ข้อมูลพื้นฐาน' },
+  { id: 'subjects', label: 'จัดการรายวิชา', icon: BookOpen, color: '#ff9500', group: 'ข้อมูลพื้นฐาน' },
+  { id: 'classrooms', label: 'จัดการห้องเรียน', icon: School, color: '#5856d6', group: 'ข้อมูลพื้นฐาน' },
+  { id: 'timeslots', label: 'จัดการเวลาเรียน', icon: Clock, color: '#00a7b7', group: 'ข้อมูลพื้นฐาน' },
+  { id: 'years', label: 'จัดการปีการศึกษา', icon: CalendarRange, color: '#ff375f', group: 'ข้อมูลพื้นฐาน' },
+  { id: 'backup', label: 'สำรองและกู้คืนข้อมูล', icon: DatabaseBackup, color: '#3478f6', group: 'ระบบ' },
+  { id: 'settings', label: 'ตั้งค่าโปรแกรม', icon: Settings, color: '#737480', group: 'ระบบ' },
+  { id: 'updates', label: 'ตรวจสอบเวอร์ชัน', icon: RefreshCw, color: '#5856d6', group: 'ระบบ' },
 ];
 
 const defaultSettings: AppSettings = {
@@ -130,10 +130,10 @@ export default function TeacherTimetableApp() {
   const [sidebarWidth, setSidebarWidth] = useState(268);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [inspectorWidth, setInspectorWidth] = useState(330);
-  const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark');
+  const [themeMode, setThemeMode] = useState<'dark' | 'light'>('light');
   const [navSearch, setNavSearch] = useState('');
   const [loading, setLoading] = useState(true);
-  const [appVersion, setAppVersion] = useState('1.0.0');
+  const [appVersion, setAppVersion] = useState('');
   const [dbPath, setDbPath] = useState('');
 
   // Data state
@@ -396,89 +396,6 @@ export default function TeacherTimetableApp() {
         themeMode === 'dark' ? 'ios-dark' : 'ios-light'
       } flex h-screen flex-col overflow-hidden bg-[var(--ios-bg)] text-[var(--ios-label)]`}
     >
-      {/* Apple iOS / macOS Frosted Glass Title Bar */}
-      <div className="no-print titlebar-drag ios-glass-bar flex h-10 shrink-0 select-none items-center justify-between border-b border-[var(--ios-border)] pl-3.5">
-        <div className="flex items-center gap-2.5 text-xs">
-          <div className="flex h-6 w-6 items-center justify-center rounded-[8px] bg-[#107568] text-white">
-            <GraduationCap className="h-3.5 w-3.5" />
-          </div>
-          <span className="font-bold tracking-tight text-[var(--ios-label)]">Teacher Timetable</span>
-          <span className="rounded-full bg-[var(--ios-surface-3)]/80 px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--ios-label-2)]">
-            v{appVersion}
-          </span>
-          {activeYear && activeSemester && (
-            <span className="hidden rounded-full bg-[var(--ios-blue)]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ios-blue)] sm:inline">
-              {activeSemester.name} / {activeYear.year}
-            </span>
-          )}
-        </div>
-
-        <div className="hidden truncate text-xs font-semibold text-[var(--ios-label-2)] md:block">
-          {settings.schoolName} — {NAV_ITEMS.find((i) => i.id === activeTab)?.label || 'Dashboard'}
-        </div>
-
-        <div className="titlebar-no-drag flex h-full items-center">
-          {/* iOS Segmented Theme Toggle */}
-          <button
-            type="button"
-            onClick={toggleThemeMode}
-            title={themeMode === 'dark' ? 'สลับเป็น iOS Light Mode' : 'สลับเป็น iOS Dark Mode'}
-            className="mr-1.5 flex h-7 items-center gap-1.5 rounded-full border border-[var(--ios-border)] bg-[var(--ios-surface)] px-2.5 text-[11px] font-semibold text-[var(--ios-label)] transition hover:opacity-85 active:scale-95"
-          >
-            {themeMode === 'dark' ? (
-              <>
-                <Sun className="h-3.5 w-3.5 text-[#FF9F0A]" />
-                <span className="hidden sm:inline">โหมดสว่าง</span>
-              </>
-            ) : (
-              <>
-                <Moon className="h-3.5 w-3.5 text-[#007AFF]" />
-                <span className="hidden sm:inline">โหมดมืด</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setInspectorOpen((v) => !v)}
-            title={inspectorOpen ? 'ซ่อน Right Inspector' : 'เปิด Right Inspector'}
-            className={`mr-1.5 flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition active:scale-95 ${
-              inspectorOpen
-                ? 'border-[var(--ios-blue)]/30 bg-[var(--ios-blue)]/14 text-[var(--ios-blue)]'
-                : 'border-[var(--ios-border)] bg-[var(--ios-surface)] text-[var(--ios-label-2)] hover:text-[var(--ios-label)]'
-            }`}
-          >
-            <PanelRightOpen className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">รายละเอียด</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => window.electronAPI?.windowMinimize?.()}
-            className="flex h-full w-11 items-center justify-center text-[var(--ios-label-2)] transition hover:bg-[var(--ios-surface-3)]/70 hover:text-[var(--ios-label)]"
-            title="ย่อหน้าต่าง"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => window.electronAPI?.windowToggleMaximize?.()}
-            className="flex h-full w-11 items-center justify-center text-[var(--ios-label-2)] transition hover:bg-[var(--ios-surface-3)]/70 hover:text-[var(--ios-label)]"
-            title="ขยายเต็มหน้าจอ"
-          >
-            <Square className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            onClick={() => window.electronAPI?.windowClose?.()}
-            className="flex h-full w-11 items-center justify-center text-[var(--ios-label-2)] transition hover:bg-[#FF3B30] hover:text-white"
-            title="ปิดโปรแกรม"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
-
       {/* 3-Column Apple iPadOS / iOS Workspace */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
       {/* LEFT SIDEBAR (iOS Frosted Vibrancy) */}
@@ -486,6 +403,14 @@ export default function TeacherTimetableApp() {
         style={{ width: sidebarCollapsed ? 72 : sidebarWidth }}
         className="school-nav no-print flex shrink-0 flex-col border-r border-[var(--ios-border)]"
       >
+        <div className="titlebar-drag flex h-14 shrink-0 items-center justify-center gap-4">
+          <div className="traffic titlebar-no-drag" role="group" aria-label="ควบคุมหน้าต่าง">
+            <button title="ปิดโปรแกรม" onClick={() => window.electronAPI?.windowClose?.()}><X /></button>
+            <button title="ย่อหน้าต่าง" onClick={() => window.electronAPI?.windowMinimize?.()}><Minus /></button>
+            <button title="ขยายหรือคืนขนาดหน้าต่าง" onClick={() => window.electronAPI?.windowToggleMaximize?.()}><Plus /></button>
+          </div>
+          {!sidebarCollapsed && <span className="text-[13px] font-bold tracking-tight">Teacher Timetable</span>}
+        </div>
         <div
           className={`flex items-center border-b border-[var(--ios-border)] py-3 ${
             sidebarCollapsed ? 'justify-center px-2' : 'justify-between gap-2 px-3.5'
@@ -498,7 +423,7 @@ export default function TeacherTimetableApp() {
                 <img src={settings.schoolLogo} alt="โลโก้โรงเรียน" className="h-full w-full object-contain" />
               </div>
             ) : (
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#107568] text-white">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-gradient-to-b from-[#4ab6ff] to-[#0064ee] text-white">
                 <GraduationCap className="h-5 w-5" />
               </div>
             )}
@@ -508,7 +433,7 @@ export default function TeacherTimetableApp() {
                   {settings.schoolName}
                 </h1>
                 <p className="truncate text-[10.5px] font-medium text-[var(--ios-label-3)]">
-                  Offline SQLite • v{appVersion}
+                  {appVersion ? 'v' + appVersion : 'กำลังเปิดโปรแกรม…'}
                 </p>
               </div>
             )}
@@ -539,7 +464,7 @@ export default function TeacherTimetableApp() {
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--ios-label-3)]" />
               <Input
-                placeholder="ค้นหาเมนู..."
+                placeholder="ค้นหาเมนู"
                 type="search"
                 aria-label="ค้นหาเมนู"
                 onKeyDown={(event) => {
@@ -588,6 +513,7 @@ export default function TeacherTimetableApp() {
                   return (
                     <button
                       key={item.id}
+                      data-menu={item.id}
                       aria-current={active ? 'page' : undefined}
                       type="button"
                       onClick={() => openMenu(item.id)}
@@ -614,10 +540,11 @@ export default function TeacherTimetableApp() {
                         }`}
                       >
                         <span
-                          className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] transition-colors"
+                          style={{ '--tile': item.color } as React.CSSProperties}
+                          className="nav-tile relative flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] transition-colors"
                         >
                           <Icon
-                            className={`h-[18px] w-[18px] ${
+                            className={`h-4 w-4 ${
                               updateStatus.state === 'downloading' && item.id === 'updates'
                                 ? 'animate-spin'
                                 : ''
@@ -765,12 +692,12 @@ export default function TeacherTimetableApp() {
       {/* CENTER WORKSPACE (iOS Grouped Canvas) */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[var(--ios-bg)]">
         {/* iOS Translucent Workspace Header */}
-        <header className="no-print ios-glass-bar flex h-14 shrink-0 items-center justify-between border-b border-[var(--ios-border)] px-5">
+        <header className="titlebar-drag no-print ios-glass-bar flex h-14 shrink-0 items-center justify-between border-b border-[var(--ios-border)] px-5">
           <div className="flex items-center gap-3">
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 rounded-xl"
+              className="titlebar-no-drag h-8 w-8 rounded-xl"
               onClick={toggleSidebar}
               title={sidebarCollapsed ? 'ขยายแถบเมนูด้านซ้าย' : 'ย่อแถบเมนูด้านซ้าย'}
             >
@@ -780,7 +707,7 @@ export default function TeacherTimetableApp() {
                 <PanelLeftClose className="h-4 w-4" />
               )}
             </Button>
-            <h2 className="text-lg font-bold tracking-tight text-[var(--ios-label)]">
+            <h2 className="text-[22px] font-bold tracking-tight text-[var(--ios-label)]">
               {NAV_ITEMS.find((i) => i.id === activeTab)?.label || 'Dashboard'}
             </h2>
             {activeYear && activeSemester && (
@@ -789,7 +716,16 @@ export default function TeacherTimetableApp() {
               </Badge>
             )}
           </div>
-          <div className="flex items-center gap-2 text-xs text-[var(--ios-label-2)]">
+          <div className="titlebar-no-drag flex items-center gap-2 text-xs text-[var(--ios-label-2)]">
+            <div className="mac-tools">
+              <button onClick={toggleThemeMode} title={themeMode === 'dark' ? 'โหมดสว่าง' : 'โหมดมืด'}>
+                {themeMode === 'dark' ? <Sun /> : <Moon />}
+              </button>
+              <button onClick={() => setInspectorOpen(v => !v)} aria-pressed={inspectorOpen}
+                title={inspectorOpen ? 'ซ่อนรายละเอียด' : 'เปิดรายละเอียด'}>
+                <PanelRightOpen />
+              </button>
+            </div>
             {(updateStatus.state === 'available' || updateStatus.state === 'downloaded') && (
               <Button size="sm" variant="default" className="h-7 rounded-full text-xs" onClick={() => setActiveTab('updates')}>
                 มีอัปเดต v{updateStatus.availableVersion}
@@ -909,7 +845,7 @@ export default function TeacherTimetableApp() {
         )}
 
         {/* Workspace Content */}
-        <main className="flex-1 overflow-y-auto p-5">
+        <main className="flex-1 overflow-y-auto p-5" key={activeTab} data-module={activeTab}>
           {loading ? (
             <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
               กำลังโหลดฐานข้อมูลตารางสอน...
