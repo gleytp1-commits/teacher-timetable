@@ -68,6 +68,16 @@ export interface AboutProgramInfo {
 
 const LOCAL_CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.6',
+    build: 126,
+    release_date: '2026-12-19',
+    changes: [
+      'ปรับสีและการจัดวางหน้าแดชบอร์ด แถบเมนู และแบบฟอร์ม',
+      'เลือกวันจากกราฟเพื่อดูคาบสอนทั้งหมดของวันนั้น และกลับมาดูตารางวันนี้ได้ทันที',
+      'ค้นหาเมนูแล้วกด Enter เพื่อเปิดเมื่อเหลือผลลัพธ์เดียว หรือกด Escape เพื่อล้างคำค้น',
+    ],
+  },
+  {
     version: '1.2.5',
     build: 125,
     release_date: '2026-12-18',
