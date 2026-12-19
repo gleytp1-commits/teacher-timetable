@@ -35,22 +35,22 @@
 }
 
 @layer base {
-  /* Apple iOS 18 Light Mode */
+  /* Workspace Light Mode */
   :root,
   html.ios-light {
     color-scheme: light;
-    --ios-bg: #f2f2f7;
-    --ios-surface: #ffffff;
-    --ios-surface-2: #f2f2f7;
-    --ios-surface-3: #e5e5ea;
-    --ios-glass: rgba(255, 255, 255, 0.78);
-    --ios-glass-bar: rgba(242, 242, 247, 0.82);
-    --ios-border: rgba(60, 60, 67, 0.12);
-    --ios-label: #1c1c1e;
-    --ios-label-2: #6e6e73;
-    --ios-label-3: #8e8e93;
-    --ios-blue: #007aff;
-    --ios-blue-hover: #0066d6;
+    --ios-bg: #f2f6f4;
+    --ios-surface: #fff;
+    --ios-surface-2: #f4f8f6;
+    --ios-surface-3: #e2ece8;
+    --ios-glass: var(--ios-surface);
+    --ios-glass-bar: var(--ios-surface);
+    --ios-border: #dbe5e1;
+    --ios-label: #172f32;
+    --ios-label-2: #486461;
+    --ios-label-3: #607572;
+    --ios-blue: #096d60;
+    --ios-blue-hover: #06564d;
     --ios-green: #34c759;
     --ios-red: #ff3b30;
     --ios-orange: #ff9500;
@@ -62,37 +62,37 @@
     --card-foreground: 240 6% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 240 6% 11%;
-    --primary: 211 100% 50%;
+    --primary: 172 85% 23%;
     --primary-foreground: 0 0% 100%;
     --secondary: 240 12% 92%;
     --secondary-foreground: 240 6% 14%;
     --muted: 240 14% 94%;
     --muted-foreground: 240 4% 44%;
-    --accent: 211 100% 95%;
-    --accent-foreground: 211 100% 42%;
+    --accent: 158 35% 93%;
+    --accent-foreground: 172 85% 23%;
     --destructive: 4 100% 59%;
     --destructive-foreground: 0 0% 100%;
     --border: 240 8% 88%;
     --input: 240 8% 88%;
-    --ring: 211 100% 50%;
+    --ring: 172 85% 23%;
     --radius: 1rem;
   }
 
-  /* Apple iOS 18 Dark Mode */
+  /* Workspace Dark Mode */
   html.ios-dark {
     color-scheme: dark;
-    --ios-bg: #000000;
-    --ios-surface: #1c1c1e;
-    --ios-surface-2: #2c2c2e;
-    --ios-surface-3: #3a3a3c;
-    --ios-glass: rgba(28, 28, 30, 0.8);
-    --ios-glass-bar: rgba(20, 20, 22, 0.82);
-    --ios-border: rgba(84, 84, 88, 0.42);
-    --ios-label: #ffffff;
-    --ios-label-2: #aeaeb2;
-    --ios-label-3: #8e8e93;
-    --ios-blue: #0a84ff;
-    --ios-blue-hover: #0070e0;
+    --ios-bg: #101c20;
+    --ios-surface: #19292d;
+    --ios-surface-2: #223639;
+    --ios-surface-3: #32484b;
+    --ios-glass: var(--ios-surface);
+    --ios-glass-bar: var(--ios-surface);
+    --ios-border: #344b4d;
+    --ios-label: #f1faf7;
+    --ios-label-2: #c1d6d3;
+    --ios-label-3: #9eb9b5;
+    --ios-blue: #108274;
+    --ios-blue-hover: #096e61;
     --ios-green: #30d158;
     --ios-red: #ff453a;
     --ios-orange: #ff9f0a;
@@ -104,19 +104,19 @@
     --card-foreground: 0 0% 100%;
     --popover: 240 3% 11%;
     --popover-foreground: 0 0% 100%;
-    --primary: 210 100% 52%;
+    --primary: 171 76% 31%;
     --primary-foreground: 0 0% 100%;
     --secondary: 240 2% 18%;
     --secondary-foreground: 0 0% 98%;
     --muted: 240 2% 16%;
     --muted-foreground: 240 3% 69%;
-    --accent: 210 100% 18%;
-    --accent-foreground: 210 100% 68%;
+    --accent: 172 36% 20%;
+    --accent-foreground: 165 60% 80%;
     --destructive: 3 100% 61%;
     --destructive-foreground: 0 0% 100%;
     --border: 240 3% 24%;
     --input: 240 3% 24%;
-    --ring: 210 100% 52%;
+    --ring: 170 55% 65%;
     --radius: 1rem;
   }
 }
@@ -131,7 +131,7 @@
     color: var(--ios-label);
     @apply antialiased selection:bg-[#007AFF]/20;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Sarabun", "IBM Plex Sans Thai", sans-serif;
-    letter-spacing: -0.012em;
+    letter-spacing: normal;
   }
   code,
   pre,
@@ -168,11 +168,11 @@
 .ios-card {
   background-color: var(--ios-surface);
   border: 1px solid var(--ios-border);
-  border-radius: 20px;
+  border-radius: 12px;
 }
 
 html.ios-light .ios-card {
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 2px 4px #17382e08;
 }
 
 /* Harmonize existing module surfaces cleanly in iOS Dark Mode */
@@ -182,7 +182,7 @@ html.ios-light .ios-card {
   html.ios-dark .bg-white\/90,
   html.ios-dark .bg-white\/80,
   html.ios-dark .bg-white\/50 {
-    background-color: #1c1c1e !important;
+    background-color: var(--ios-surface) !important;
   }
 
   html.ios-dark .bg-slate-50,
@@ -195,13 +195,13 @@ html.ios-light .ios-card {
   html.ios-dark .bg-\[\#F2F2F7\],
   html.ios-dark .bg-\[\#F2F2F7\]\/70,
   html.ios-dark .bg-\[\#F2F2F7\]\/80 {
-    background-color: #2c2c2e !important;
+    background-color: var(--ios-surface-2) !important;
   }
 
   html.ios-dark .bg-slate-100,
   html.ios-dark .bg-slate-100\/70,
   html.ios-dark .bg-slate-200\/60 {
-    background-color: #2c2c2e !important;
+    background-color: var(--ios-surface-2) !important;
   }
 
   html.ios-dark .hover\:bg-slate-50:hover,
@@ -248,7 +248,7 @@ html.ios-light .ios-card {
   html.ios-dark .bg-gradient-to-r,
   html.ios-dark .bg-gradient-to-br {
     background-image: none !important;
-    background-color: #2c2c2e !important;
+    background-color: var(--ios-surface-2) !important;
   }
 
   html.ios-dark .text-slate-900,
@@ -273,7 +273,7 @@ html.ios-light .ios-card {
   html.ios-dark .text-blue-800,
   html.ios-dark .text-blue-700,
   html.ios-dark .text-\[\#007AFF\] {
-    color: #0a84ff !important;
+    color: #7ddac8 !important;
   }
 
   html.ios-dark .text-emerald-950,
@@ -368,5 +368,67 @@ html.ios-dark ::-webkit-scrollbar-thumb:hover {
     padding: 0 !important;
     box-shadow: none !important;
     border: none !important;
+  }
+}
+
+@media screen {
+  .ios-card table.text-sm thead tr {
+    background: var(--ios-surface-2) !important;
+    color: var(--ios-label-2) !important;
+  }
+  .ios-card table.text-sm th { padding-block: 13px; font-size: 13px; }
+  .ios-card table.text-sm tbody tr:hover { background-color: hsl(var(--accent)); }
+  .ios-card table.text-sm :is(th,td) { border-color: var(--ios-border); }
+  .school-nav {
+    --ios-label: #f2fbf8;
+    --ios-label-2: #c5dad6;
+    --ios-label-3: #9cbcb5;
+    --ios-surface: #203f40;
+    --ios-surface-2: #193839;
+    --ios-surface-3: #355354;
+    --ios-border: #315050;
+    background: #102e30;
+    color: var(--ios-label);
+  }
+  .school-nav nav button { color: #d3e5e1; border-radius: 8px; }
+  .school-nav nav button:hover { background: #244647; }
+  .school-nav nav button[aria-current] {
+    background: #d6f699;
+    color: #153f36;
+    box-shadow: none;
+  }
+  .school-nav nav p { font-size: 12px; letter-spacing: normal; }
+  .school-nav nav button.text-\[11px\] { color: #d6f699; }
+  .school-nav input { color: #fff; background: #1d3d3e; }
+  .school-nav input::placeholder { color: #b0c9c5; }
+  .school-nav > div:last-child button { color: white; }
+  .school-nav > div:last-child svg { color: #bcdfd6; }
+  .school-nav > div:nth-child(2) > button { background: #107568; }
+  .school-nav > div:nth-child(2) > button:hover { background: #168474; }
+  .school-nav nav::-webkit-scrollbar-thumb { background: #456461; }
+  :focus-visible { outline: 2px solid #28ae97; outline-offset: 2px; }
+  .overview { container-type: inline-size; }
+  main :is(h1,h2,h3), header h2 { font-family: Kanit, Sarabun, sans-serif; letter-spacing: normal; }
+  .school-summary {
+    background:
+      repeating-radial-gradient(circle at 91% 142%, transparent 0 19px, #c2f6da19 20px 21px, transparent 22px 32px),
+      linear-gradient(110deg,#103c39 30%,#106959);
+  }
+  .school-summary svg circle:last-of-type { stroke: #d6f699; }
+  .metrics { grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); }
+  .metrics button:hover { outline: 1px solid var(--ios-blue); }
+  .overview-row > div { grid-column: auto; min-width: 0; }
+  @container (min-width: 830px) {
+    .overview-row { grid-template-columns: minmax(0,7fr) minmax(350px,5fr); }
+  }
+  @container (max-width: 800px) {
+    .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .school-summary > div > div:last-child { width: 100%; }
+    .school-summary > div > div:last-child > div:first-child,
+    .school-summary > div > div:last-child svg { width: 72px; height: 72px; }
+  }
+  @container (max-width: 460px) {
+    .metrics { grid-template-columns: 1fr; }
+    .school-summary > div > div:first-child > div:first-child { display:none; }
   }
 }

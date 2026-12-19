@@ -23,7 +23,7 @@ export function Dialog({ open, onOpenChange, title, description, children, class
     >
       <div
         className={cn(
-          'ios-glass w-full max-w-lg rounded-[28px] border border-[var(--ios-border)] p-6 text-[var(--ios-label)] shadow-[0_24px_70px_rgba(0,0,0,0.28)] animate-in fade-in zoom-in-95 duration-150',
+          'ios-glass w-full max-w-lg rounded-2xl border border-[var(--ios-border)] p-6 text-[var(--ios-label)] shadow-[0_24px_70px_rgba(0,0,0,0.28)] animate-in fade-in zoom-in-95 duration-150',
           className
         )}
       >

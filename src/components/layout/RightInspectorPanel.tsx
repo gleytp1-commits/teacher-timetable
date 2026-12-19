@@ -114,7 +114,7 @@ export function RightInspectorPanel({
       className="no-print ios-glass flex shrink-0 flex-col border-l border-[var(--ios-border)] text-[var(--ios-label)]"
     >
       {/* Inspector Header */}
-      <div className="flex h-11 items-center justify-between border-b border-[var(--ios-border)] px-3.5">
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--ios-border)] px-3.5">
         <div className="flex items-center gap-2 text-xs font-bold tracking-wide text-[var(--ios-label-2)]">
           <Layers className="h-3.5 w-3.5 text-[var(--ios-blue)]" />
           <span>Inspector</span>
@@ -299,7 +299,7 @@ export function RightInspectorPanel({
         </div>
 
         {selected?.kind === 'classroom' && (
-          <div className="space-y-1.5 rounded-2xl border border-[var(--ios-border)] bg-[var(--ios-surface)] p-3">
+          <div className="space-y-1.5 rounded-xl border border-[var(--ios-border)] bg-[var(--ios-surface)] p-3">
             <div className="flex justify-between">
               <span className="text-[var(--ios-label-2)]">ห้องเรียน</span>
               <span className="font-bold text-[var(--ios-blue)]">{selected.item.name}</span>
@@ -318,7 +318,7 @@ export function RightInspectorPanel({
         )}
 
         {selected?.kind === 'teacher' && (
-          <div className="space-y-1.5 rounded-2xl border border-[var(--ios-border)] bg-[var(--ios-surface)] p-3">
+          <div className="space-y-1.5 rounded-xl border border-[var(--ios-border)] bg-[var(--ios-surface)] p-3">
             <div className="flex justify-between gap-2">
               <span className="text-[var(--ios-label-2)]">ครูผู้สอน</span>
               <span className="truncate font-semibold text-[var(--ios-label)]">
@@ -340,7 +340,7 @@ export function RightInspectorPanel({
         )}
 
         {selected?.kind === 'subject' && (
-          <div className="space-y-1.5 rounded-2xl border border-[var(--ios-border)] bg-[var(--ios-surface)] p-3">
+          <div className="space-y-1.5 rounded-xl border border-[var(--ios-border)] bg-[var(--ios-surface)] p-3">
             <div className="flex justify-between gap-2">
               <span className="text-[var(--ios-label-2)]">รายวิชา</span>
               <span className="truncate font-semibold text-[var(--ios-label)]">{selected.item.name}</span>
@@ -357,7 +357,7 @@ export function RightInspectorPanel({
         )}
 
         {!selected && (
-          <div className="space-y-1.5 rounded-2xl border border-[var(--ios-border)] bg-[var(--ios-surface)] p-3">
+          <div className="space-y-1.5 rounded-xl border border-[var(--ios-border)] bg-[var(--ios-surface)] p-3">
             <div className="flex justify-between">
               <span className="text-[var(--ios-label-2)]">ภาคเรียน</span>
               <span className="font-medium text-[var(--ios-label)]">

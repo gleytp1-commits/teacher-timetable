@@ -127,11 +127,14 @@ export function DashboardModule({
     return map;
   }, [timeSlots]);
 
-  const todayEntries = useMemo(() => {
+  const [selection, selectDay] = useState<number | null>(null);
+  const dayId = selection && workingDayIds.includes(selection) ? selection : todayId;
+  const dayName = THAI_DAYS.find(d => d.id === dayId)?.name;
+  const dayEntries = useMemo(() => {
     return entries
-      .filter((e) => e.dayOfWeek === todayId)
+      .filter((e) => e.dayOfWeek === dayId)
       .sort((a, b) => (slotMap.get(a.timeSlotId)?.sortOrder ?? 0) - (slotMap.get(b.timeSlotId)?.sortOrder ?? 0));
-  }, [entries, todayId, slotMap]);
+  }, [entries, dayId, slotMap]);
 
   const overloadedTeachers = useMemo(() => workload.filter((w) => w.isOverloaded), [workload]);
   const activeTeachersCount = useMemo(() => teachers.filter((t) => t.isActive).length, [teachers]);
@@ -210,7 +213,7 @@ export function DashboardModule({
       id: 'timetable',
       label: 'คาบสอนที่จัดแล้ว',
       value: entries.length,
-      sub: todayInfo ? `วัน${todayInfo.name} มี ${todayEntries.length} คาบ` : 'ภาคเรียนปัจจุบัน',
+      sub: todayInfo ? `วัน${todayInfo.name} มี ${entries.filter(e => e.dayOfWeek === todayId).length} คาบ` : 'ภาคเรียนปัจจุบัน',
       icon: CalendarDays,
       accent: '#FF9500',
       accentBg: 'rgba(255, 149, 0, 0.14)',
@@ -227,25 +230,8 @@ export function DashboardModule({
   ];
 
   return (
-    <div className="space-y-5">
-      {/* 1. Modern iOS 18 Hero Bento Card */}
-      <div
-        className="relative overflow-hidden rounded-[22px] p-6 text-white shadow-lg"
-        style={{
-          background:
-            'linear-gradient(135deg, #007AFF 0%, #3A5BFF 48%, #5856D6 100%)',
-        }}
-      >
-        {/* Subtle decorative glow orbs */}
-        <div
-          className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full opacity-25 blur-3xl"
-          style={{ background: '#64D2FF' }}
-        />
-        <div
-          className="pointer-events-none absolute -bottom-16 left-1/3 h-48 w-48 rounded-full opacity-20 blur-3xl"
-          style={{ background: '#BF5AF2' }}
-        />
-
+    <div className="overview space-y-4">
+      <section className="school-summary relative overflow-hidden rounded-2xl p-6 text-white">
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-6">
           <div className="flex min-w-0 items-center gap-4">
             {settings.schoolLogo ? (
@@ -276,17 +262,17 @@ export function DashboardModule({
                 )}
               </div>
 
-              <h1 className="mt-1.5 truncate text-2xl font-bold tracking-tight text-white">
+              <h1 className="mt-1.5 break-words text-2xl font-bold tracking-tight text-white">
                 {settings.schoolName}
               </h1>
               <p className="mt-0.5 text-[13px] text-white/80">
-                ภาพรวมตารางเรียนและภาระงานสอนทั้งหมด • ทำงานแบบ Offline 100%
+                ตารางเรียนและภาระงานสอนประจำภาคเรียน
               </p>
 
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Button
                   size="sm"
-                  className="h-8 rounded-full bg-white px-4 text-xs font-semibold text-[#007AFF] shadow-sm hover:bg-white/90"
+                  className="h-8 rounded-lg bg-[#d6f699] px-4 text-xs font-semibold text-[#153f36] shadow-sm hover:bg-white/90"
                   onClick={() => onNavigate('timetable')}
                 >
                   <CalendarDays className="h-3.5 w-3.5" />
@@ -294,7 +280,7 @@ export function DashboardModule({
                 </Button>
                 <Button
                   size="sm"
-                  className="h-8 rounded-full border border-white/30 bg-white/15 px-3.5 text-xs font-semibold text-white backdrop-blur-md hover:bg-white/25"
+                  className="h-8 rounded-lg border border-white/30 bg-white/15 px-3.5 text-xs font-semibold text-white backdrop-blur-md hover:bg-white/25"
                   onClick={() => onNavigate('autogenerate')}
                 >
                   <Wand2 className="h-3.5 w-3.5" />
@@ -302,7 +288,7 @@ export function DashboardModule({
                 </Button>
                 <Button
                   size="sm"
-                  className="h-8 rounded-full border border-white/25 bg-black/15 px-3 text-xs font-medium text-white/95 hover:bg-black/25"
+                  className="h-8 rounded-lg border border-white/25 bg-black/15 px-3 text-xs font-medium text-white/95 hover:bg-black/25"
                   onClick={onExportPdf}
                 >
                   <Printer className="h-3.5 w-3.5" />
@@ -310,7 +296,7 @@ export function DashboardModule({
                 </Button>
                 <Button
                   size="sm"
-                  className="h-8 rounded-full border border-white/25 bg-black/15 px-3 text-xs font-medium text-white/95 hover:bg-black/25"
+                  className="h-8 rounded-lg border border-white/25 bg-black/15 px-3 text-xs font-medium text-white/95 hover:bg-black/25"
                   onClick={onExportExcel}
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" />
@@ -321,7 +307,7 @@ export function DashboardModule({
           </div>
 
           {/* Completion Ring Widget */}
-          <div className="flex items-center gap-4 rounded-2xl border border-white/20 bg-white/12 px-4 py-3 backdrop-blur-md">
+          <div className="flex items-center gap-4 rounded-2xl border border-white/20 bg-[#0b342f]/60 px-4 py-3 backdrop-blur-md">
             <CompletionRing percent={completionPercent} />
             <div className="space-y-1 text-xs">
               <p className="font-semibold text-white">ความคืบหน้าตาราง</p>
@@ -334,10 +320,10 @@ export function DashboardModule({
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* 2. 4 KPI Bento Cards */}
-      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="metrics grid gap-3">
         {kpiCards.map((item) => {
           const Icon = item.icon;
           return (
@@ -345,13 +331,13 @@ export function DashboardModule({
               key={item.id}
               type="button"
               onClick={() => onNavigate(item.id)}
-              className="group relative flex flex-col justify-between rounded-[18px] border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+              className="group relative flex items-center gap-3 rounded-xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
               style={{
                 background: 'var(--ios-surface)',
                 borderColor: 'var(--ios-border)',
               }}
             >
-              <div className="flex items-start justify-between">
+              <div className="shrink-0">
                 <div
                   className="flex h-10 w-10 items-center justify-center rounded-[12px] transition-transform duration-200 group-hover:scale-105"
                   style={{ background: item.accentBg, color: item.accent }}
@@ -359,12 +345,12 @@ export function DashboardModule({
                   <Icon className="h-5 w-5" />
                 </div>
                 <ChevronRight
-                  className="h-4 w-4 opacity-40 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:opacity-90"
+                  className="absolute top-3 right-2 h-4 w-4 opacity-40 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:opacity-90"
                   style={{ color: 'var(--ios-label-2)' }}
                 />
               </div>
 
-              <div className="mt-4">
+              <div className="min-w-0 flex-1">
                 <p className="text-xs font-medium" style={{ color: 'var(--ios-label-2)' }}>
                   {item.label}
                 </p>
@@ -384,10 +370,10 @@ export function DashboardModule({
       </div>
 
       {/* 3. Middle Analytics Row: Weekly Distribution + Today's Classes */}
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="overview-row grid gap-4">
         {/* Weekly Distribution Chart */}
         <div
-          className="flex flex-col justify-between rounded-[20px] border p-5 lg:col-span-7"
+          className="flex flex-col justify-between rounded-xl border p-5 lg:col-span-7"
           style={{
             background: 'var(--ios-surface)',
             borderColor: 'var(--ios-border)',
@@ -402,7 +388,7 @@ export function DashboardModule({
                 </h2>
               </div>
               <p className="mt-0.5 text-xs" style={{ color: 'var(--ios-label-2)' }}>
-                จำนวนคาบที่จัดลงตารางในแต่ละวันเรียน
+                เลือกแท่งกราฟเพื่อดูตารางสอนของวันนั้น
               </p>
             </div>
             <span
@@ -416,13 +402,17 @@ export function DashboardModule({
             </span>
           </div>
 
-          <div className="mt-6 flex h-44 items-end justify-between gap-3 px-1">
+          <div className="mt-6 flex h-44 items-end justify-between gap-1 px-1">
             {dailyDistribution.map((day) => (
-              <div key={day.id} className="flex flex-1 flex-col items-center gap-2">
+              <button key={day.id} type="button"
+                aria-label={`วัน${day.name} มี ${day.count} คาบ`}
+                aria-pressed={day.id === dayId}
+                onClick={() => selectDay(day.isToday ? null : day.id)}
+                className="flex min-w-0 flex-1 flex-col items-center gap-2 rounded-xl py-1 hover:bg-[var(--ios-surface-2)] focus-visible:ring-2">
                 <span
                   className="text-xs font-bold tabular-nums"
                   style={{
-                    color: day.isToday ? 'var(--ios-blue)' : 'var(--ios-label-2)',
+                    color: day.id === dayId ? 'var(--ios-blue)' : 'var(--ios-label-2)',
                   }}
                 >
                   {day.count}
@@ -434,33 +424,33 @@ export function DashboardModule({
                   <div
                     className="w-full rounded-lg transition-all duration-500"
                     style={{
-                      height: `${day.count === 0 ? 6 : day.heightPercent}%`,
-                      background: day.isToday
-                        ? 'linear-gradient(180deg, #32ADE6 0%, #007AFF 100%)'
-                        : 'linear-gradient(180deg, rgba(0,122,255,0.45) 0%, rgba(88,86,214,0.55) 100%)',
+                      height: `${day.count === 0 ? 0 : day.heightPercent}%`,
+                      background: day.id === dayId
+                        ? 'var(--ios-blue)'
+                        : '#72b5a6',
                     }}
                   />
                 </div>
                 <span
                   className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    day.isToday ? 'text-white' : ''
+                    day.id === dayId ? 'text-white' : ''
                   }`}
                   style={
-                    day.isToday
+                    day.id === dayId
                       ? { background: 'var(--ios-blue)' }
                       : { color: 'var(--ios-label-2)' }
                   }
                 >
                   {day.shortName}
                 </span>
-              </div>
+              </button>
             ))}
           </div>
         </div>
 
         {/* Today's Schedule Snapshot */}
         <div
-          className="flex flex-col rounded-[20px] border p-5 lg:col-span-5"
+          className="flex flex-col rounded-xl border p-5 lg:col-span-5"
           style={{
             background: 'var(--ios-surface)',
             borderColor: 'var(--ios-border)',
@@ -469,10 +459,13 @@ export function DashboardModule({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-[15px] font-bold" style={{ color: 'var(--ios-label)' }}>
-                ตารางสอนวันนี้
+                {dayId === todayId ? 'ตารางสอนวันนี้' : 'ตารางสอนวัน' + dayName}
               </h2>
               <p className="mt-0.5 text-xs" style={{ color: 'var(--ios-label-2)' }}>
-                {todayInfo ? `วัน${todayInfo.name} • ${todayEntries.length} คาบเรียน` : 'วันหยุดสุดสัปดาห์'}
+                <span aria-live="polite">วัน{dayName} • {dayEntries.length} คาบเรียน</span>
+                {dayId !== todayId && (
+                  <button className="ml-2 font-semibold underline underline-offset-4" onClick={() => selectDay(null)}>กลับไปวันนี้</button>
+                )}
               </p>
             </div>
             <Button
@@ -486,15 +479,15 @@ export function DashboardModule({
             </Button>
           </div>
 
-          <div className="mt-4 flex-1 space-y-2 overflow-y-auto" style={{ maxHeight: '196px' }}>
-            {todayEntries.length === 0 ? (
+          <div key={dayId} className="mt-4 flex-1 space-y-2 overflow-y-auto" style={{ maxHeight: '196px' }}>
+            {dayEntries.length === 0 ? (
               <div
                 className="flex h-full min-h-[150px] flex-col items-center justify-center rounded-2xl border border-dashed p-4 text-center"
                 style={{ borderColor: 'var(--ios-border)' }}
               >
                 <CalendarDays className="h-7 w-7 opacity-40" style={{ color: 'var(--ios-label-2)' }} />
                 <p className="mt-2 text-xs font-medium" style={{ color: 'var(--ios-label-2)' }}>
-                  {todayInfo ? `ยังไม่มีคาบสอนในวัน${todayInfo.name}` : 'วันนี้ไม่มีตารางเรียน'}
+                  {workingDayIds.includes(dayId) ? 'ยังไม่มีคาบสอนในวัน' + dayName : 'วัน' + dayName + ' อยู่นอกวันเรียน'}
                 </p>
                 <Button
                   variant="ghost"
@@ -507,11 +500,11 @@ export function DashboardModule({
                 </Button>
               </div>
             ) : (
-              todayEntries.slice(0, 5).map((entry) => (
-                <div
+              dayEntries.map((entry) => (
+                <button
                   key={entry.id}
                   onClick={() => onNavigate('timetable')}
-                  className="flex cursor-pointer items-center gap-3 rounded-2xl px-3 py-2.5 transition hover:opacity-90"
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-inset"
                   style={{ background: 'var(--ios-surface-2)' }}
                 >
                   <span
@@ -535,7 +528,7 @@ export function DashboardModule({
                   >
                     {slotMap.get(entry.timeSlotId)?.startTime || slotMap.get(entry.timeSlotId)?.name || ''}
                   </span>
-                </div>
+                </button>
               ))
             )}
           </div>
@@ -543,10 +536,10 @@ export function DashboardModule({
       </div>
 
       {/* 4. Bottom Row: Teacher Workload + Quick Launchpad & System Health */}
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="overview-row grid gap-4">
         {/* Teacher Workload Leaderboard */}
         <div
-          className="rounded-[20px] border p-5 lg:col-span-7"
+          className="rounded-xl border p-5 lg:col-span-7"
           style={{
             background: 'var(--ios-surface)',
             borderColor: 'var(--ios-border)',
@@ -666,7 +659,7 @@ export function DashboardModule({
                           ? 'bg-[#FF3B30]'
                           : w.utilizationPercent >= 85
                             ? 'bg-[#FF9500]'
-                            : 'bg-[#007AFF]'
+                            : 'bg-[var(--ios-blue)]'
                       }
                     />
                   </div>
@@ -678,7 +671,7 @@ export function DashboardModule({
 
         {/* Right: Quick Launchpad + System Health */}
         <div
-          className="flex flex-col justify-between rounded-[20px] border p-5 lg:col-span-5"
+          className="flex flex-col justify-between rounded-xl border p-5 lg:col-span-5"
           style={{
             background: 'var(--ios-surface)',
             borderColor: 'var(--ios-border)',
