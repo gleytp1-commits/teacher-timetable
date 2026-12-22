@@ -1,6 +1,5 @@
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
-import { invoke } from '@tauri-apps/api/core';
 import type { UpdateStatus } from '@/types/timetable';
 import { history } from './history';
 
@@ -29,16 +28,8 @@ export function updates(currentVersion:string, emit:(value:UpdateStatus)=>void) 
       if (['checking','downloading','downloaded'].includes(status.state)) return status;
       publish('checking',{message:'',availableVersion:undefined});
       try {
-        if (!await invoke<boolean>('signed_updates')) {
-          const res=await fetch('https://api.github.com/repos/gleytp1-commits/teacher-timetable/releases/latest',{signal:AbortSignal.timeout(12000)});
-          if(!res.ok) throw Error('GitHub '+res.status);
-          const version=String((await res.json()).tag_name).replace(/^v/,'');
-          if(!/^\d+\.\d+\.\d+$/.test(version)) throw Error('รูปแบบเวอร์ชันไม่ถูกต้อง');
-          if(version.localeCompare(currentVersion,'en',{numeric:true})>0)
-            return publish('error',{availableVersion:version,message:'พบเวอร์ชัน '+version+' แต่โปรแกรมนี้ไม่มีคีย์ตรวจสอบลายเซ็น'});
-          return publish('not-available');
-        }
         await update?.close();
+        update=null;
         update=await check({timeout:15000});
         return update ? publish('available',{availableVersion:update.version,releaseNotes:update.body,releaseDate:update.date}) : publish('not-available');
       } catch(e){ return publish(navigator.onLine?'error':'offline',{message:String(e)}); }

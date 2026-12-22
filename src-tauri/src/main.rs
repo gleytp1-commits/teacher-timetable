@@ -24,10 +24,6 @@ fn open_data_folder(app: tauri::AppHandle, store: tauri::State<Store>) -> Result
         .open_path(store.0.to_string_lossy().to_string(), None::<&str>)
         .map_err(|e| e.to_string())
 }
-#[tauri::command]
-fn signed_updates() -> bool {
-    option_env!("TIMETABLE_PUBLIC_KEY").is_some_and(|s| !s.trim().is_empty())
-}
 fn main() {
     let smoke = std::env::args().any(|a| a == "--smoke-test-ui");
     let mut builder = tauri::Builder::default();
@@ -39,10 +35,8 @@ fn main() {
             }
         }));
     }
-    if let Some(key) = option_env!("TIMETABLE_PUBLIC_KEY").filter(|s| !s.trim().is_empty()) {
-        builder = builder.plugin(tauri_plugin_updater::Builder::new().pubkey(key).build());
-    }
     builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -92,7 +86,6 @@ fn main() {
             stop_solver,
             smoke_mode,
             smoke_result,
-            signed_updates
         ])
         .run(tauri::generate_context!())
         .expect("Could not start Teacher Timetable");

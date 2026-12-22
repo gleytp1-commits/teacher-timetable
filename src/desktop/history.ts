@@ -1,5 +1,7 @@
 import type { ChangelogEntry } from '@/types/timetable';
 export const history: ChangelogEntry[] = [
+  { version: '2.0.1', build: 201, release_date: '2026-12-22',
+    changes: ['ปรับธีม macOS ทั้งโหมดสว่างและมืด เพิ่ม Ctrl+K เพื่อค้นหาเมนู','ตรวจลายเซ็นและเวอร์ชันก่อนติดตั้งอัปเดตจาก GitHub'] },
   { version: '2.0.0', build: 200, release_date: '2026-12-19',
     changes: ['เปลี่ยนระบบเดสก์ท็อปเป็น Tauri และ Rust','ปรับหน้าทำงานและเมนูทั้ง 15 หน้า','ตรวจสอบฐานข้อมูลและเก็บสำเนาเดิมก่อนย้าย'] },
 

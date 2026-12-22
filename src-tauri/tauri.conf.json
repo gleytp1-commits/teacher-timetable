@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Teacher Timetable",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "identifier": "th.school.teacher-timetable",
   "build": {
     "frontendDist": "../out",
@@ -28,10 +28,11 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlDNTA0NEY0REY4MDA5NEUKUldST0NZRGY5RVJRbkFlcnlYRFZGR01WMElVVHJ6V0J1ZE5tejRlb2V2eXdGUGhkVXRlak9hT1IK",
       "endpoints": [
         "https://github.com/gleytp1-commits/teacher-timetable/releases/latest/download/latest.json"
-      ]
+      ],
+      "requireSignedVersion": true
     }
   },
   "bundle": {

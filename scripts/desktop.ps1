@@ -29,7 +29,9 @@ if($Task -eq 'test'){
   exit $app.ExitCode
 }
 if($Task -eq 'dist'){
-  if($env:TIMETABLE_PUBLIC_KEY -and $env:TAURI_SIGNING_PRIVATE_KEY){
+  if($env:TAURI_SIGNING_PRIVATE_KEY){
+    $trusted=(Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).plugins.updater.pubkey
+    if($env:TIMETABLE_PUBLIC_KEY -and $trusted -cne $env:TIMETABLE_PUBLIC_KEY){throw 'Updater public key mismatch'}
     & $cli build --config src-tauri/tauri.signed.conf.json
   }else{
     & $cli build

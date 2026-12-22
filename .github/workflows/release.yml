@@ -48,10 +48,10 @@ jobs:
         run: |
           $version=(Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           if ("v$version" -ne $env:GITHUB_REF_NAME) { throw 'Version mismatch' }
-          $setup=Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          $setup=Get-Item "src-tauri/target/release/bundle/nsis/Teacher Timetable_${version}_x64-setup.exe"
           $sig=(Get-Content "$($setup.FullName).sig" -Raw).Trim()
           if (!$sig) { throw 'Missing signature' }
           Copy-Item -LiteralPath $setup.FullName -Destination Teacher-Timetable-Setup.exe
           $url="https://github.com/$env:GITHUB_REPOSITORY/releases/download/v$version/Teacher-Timetable-Setup.exe"
           @{version=$version;pub_date=[datetime]::UtcNow.ToString('o');platforms=@{'windows-x86_64'=@{signature=$sig;url=$url}}} | ConvertTo-Json -Depth 5 | Set-Content latest.json -Encoding utf8
-          gh release create "v$version" Teacher-Timetable-Setup.exe latest.json --verify-tag --generate-notes
+          gh release create "v$version" Teacher-Timetable-Setup.exe latest.json --verify-tag --generate-notes --notes "สำหรับรุ่น 1.x และ 2.0.0 กรุณาปิดโปรแกรมแล้วติดตั้ง Teacher-Timetable-Setup.exe หนึ่งครั้ง เพื่อรับการอัปเดตที่ลงนามแล้วในรุ่นถัดไป"

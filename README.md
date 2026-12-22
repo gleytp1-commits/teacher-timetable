@@ -1,4 +1,4 @@
-# Teacher Timetable 2.0.0
+# Teacher Timetable 2.0.1
 
 โปรแกรม Windows x64 สำหรับจัดตารางสอนแบบออฟไลน์ ใช้ Tauri 2 และ WebView2
 
@@ -30,4 +30,4 @@ npm run dev
 
 ## เผยแพร่
 
-ตั้ง GitHub Actions variable `TIMETABLE_PUBLIC_KEY` และ secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` สำหรับ Tauri updater ให้ตรงกัน ห้ามเก็บ private key ใน Git รุ่นที่ไม่ได้ตั้ง public key ตรวจเวอร์ชันจาก GitHub ได้เท่านั้น การสร้าง tag vX.Y.Z ที่ตรงกับเวอร์ชันจะทดสอบและเผยแพร่ตัวติดตั้งพร้อม latest.json ผ่าน workflow ส่วน workflow_dispatch ใช้สร้าง artifact ทดสอบ
+ตั้ง GitHub Actions variable `TIMETABLE_PUBLIC_KEY` และ secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` สำหรับ Tauri updater ให้ตรงกัน ห้ามเก็บ private key ใน Git คีย์สาธารณะใน src-tauri/tauri.conf.json ต้องตรงกับคีย์ที่ใช้ลงนาม รุ่น 1.x และ 2.0.0 ต้องติดตั้ง 2.0.1 ด้วยตนเองหนึ่งครั้งก่อนใช้งานระบบอัปเดตนี้ การสร้าง tag vX.Y.Z ที่ตรงกับเวอร์ชันจะทดสอบและเผยแพร่ตัวติดตั้งพร้อม latest.json ผ่าน workflow ส่วน workflow_dispatch ใช้สร้าง artifact ทดสอบ
