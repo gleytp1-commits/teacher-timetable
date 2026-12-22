@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
-import { getElectronAPI, unwrap } from '@/lib/api';
+import { getDesktopAPI, unwrap } from '@/lib/api';
 import { THAI_DAYS, type Subject, type Teacher, type TeacherUnavailableSlot, type TimeSlot } from '@/types/timetable';
 
 interface TeachersModuleProps {
@@ -44,6 +44,8 @@ export function TeachersModule({
   onRefresh,
   onNotify,
 }: TeachersModuleProps) {
+  const [category, setCategory] = useState('');
+  const categories = Array.from(new Set(teachers.map(row => row.department).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'th'));
   const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Teacher | null>(null);
@@ -51,6 +53,7 @@ export function TeachersModule({
   const [saving, setSaving] = useState(false);
 
   const filtered = teachers.filter((t) => {
+    if (category && t.department !== category) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -122,7 +125,7 @@ export function TeachersModule({
     e.preventDefault();
     setSaving(true);
     try {
-      const api = getElectronAPI();
+      const api = getDesktopAPI();
       if (editing) {
         await unwrap(api.updateTeacher(editing.id, form));
         onNotify('แก้ไขข้อมูลครูเรียบร้อยแล้ว', 'success');
@@ -144,7 +147,7 @@ export function TeachersModule({
       return;
     }
     try {
-      await unwrap(getElectronAPI().deleteTeacher(t.id));
+      await unwrap(getDesktopAPI().deleteTeacher(t.id));
       onNotify('ลบข้อมูลครูเรียบร้อยแล้ว', 'success');
       await onRefresh();
     } catch (err) {
@@ -156,7 +159,7 @@ export function TeachersModule({
     <div className="space-y-4">
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-          <CardTitle>จัดการข้อมูลครูผู้สอน ({teachers.length} ท่าน)</CardTitle>
+          <CardTitle>รายชื่อครู</CardTitle>
           <div className="flex items-center gap-2">
             <div className="relative w-64">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -174,6 +177,14 @@ export function TeachersModule({
           </div>
         </CardHeader>
         <CardContent>
+          <div className="directory-filters">
+            <select aria-label="กรองตามกลุ่มสาระ" value={category} onChange={e=>setCategory(e.target.value)}>
+              <option value="">ทุกกลุ่มสาระ</option>
+              {categories.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <span aria-live="polite">แสดง {filtered.length} จาก {teachers.length} รายการ</span>
+            {(search || category) && <button onClick={() => {setCategory('');setSearch('');}}>ล้างตัวกรอง</button>}
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -193,7 +204,7 @@ export function TeachersModule({
                     <td className="px-3 py-2.5 font-mono text-xs font-semibold">{t.code}</td>
                     <td className="px-3 py-2.5">
                       <div className="flex items-center gap-2">
-                        <span className="h-3 w-3 rounded-full" style={{ backgroundColor: t.color }} />
+                        <span className="staff-avatar" style={{borderColor:t.color}}>{t.firstName.slice(0,1)}</span>
                         <span className="font-medium">
                           {t.prefix}
                           {t.firstName} {t.lastName}

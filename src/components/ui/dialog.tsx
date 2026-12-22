@@ -34,11 +34,11 @@ export function Dialog({ open, onOpenChange, title, description, children, class
             event.clientY < box.top || event.clientY > box.bottom) onOpenChange(false);
       }}
       className={cn(
-        'ios-sheet ios-glass m-auto max-h-[90vh] w-[calc(100%-2rem)] overflow-auto max-w-lg rounded-[26px] border border-[var(--ios-border)] p-6 text-[var(--ios-label)] shadow-[0_24px_70px_rgba(0,0,0,0.28)]',
+        'ios-sheet ios-glass m-auto max-h-[90vh] w-[calc(100%-2rem)] overflow-auto max-w-lg rounded-[18px] border border-[var(--ios-border)] p-6 text-[var(--ios-label)] shadow-[0_24px_70px_rgba(0,0,0,0.28)]',
         className
       )}
     >
-      <div className="mb-4 flex items-start justify-between gap-4 border-b border-[var(--ios-border)] pb-3">
+      <div className="sheet-heading mb-5 flex items-start justify-between gap-4 border-b border-[var(--ios-border)] pb-3">
         <div>
           <h2 className="text-[17px] font-bold tracking-tight text-[var(--ios-label)]">{title}</h2>
           {description && <p className="mt-1 text-xs text-[var(--ios-label-2)]">{description}</p>}

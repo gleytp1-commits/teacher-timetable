@@ -37,6 +37,7 @@ import {
   Loader2,
   PanelLeftClose,
   PanelLeftOpen,
+  ChevronLeft, ChevronRight, Share, Rows3,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
@@ -44,7 +45,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { ApiError, getElectronAPI, unwrap } from '@/lib/api';
+import { ApiError, getDesktopAPI, unwrap } from '@/lib/api';
 import {
   renderClassroomTimetableCanvas,
   renderTeacherTimetableCanvas,
@@ -172,6 +173,7 @@ export function TimetableModule({
     teachers[0]?.id ? String(teachers[0].id) : ''
   );
   const [focusedSubjectId, setFocusedSubjectId] = useState<number | null>(null);
+  const [compact, setCompact] = useState(false);
   const [showLibrary, setShowLibrary] = useState(true);
 
   // Subject Library Drag Options
@@ -255,6 +257,17 @@ export function TimetableModule({
         ? String(teachers[0].id)
         : '';
 
+  const targets = viewMode === 'teacher' ? teachers : classrooms;
+  const targetId = viewMode === 'teacher' ? effectiveTeacherId : effectiveClassroomId;
+  const targetIndex = targets.findIndex(t => String(t.id) === targetId);
+  function stepTarget(offset: number) {
+    const target = targets[targetIndex + offset];
+    if (!target) return;
+    if (viewMode === 'teacher') setSelectedTeacherId(String(target.id));
+    else setSelectedClassroomId(String(target.id));
+    setFocusedSubjectId(null);
+  }
+
   const workingDays = useMemo(() => {
     const ids = settings.workingDays?.length ? settings.workingDays : [1, 2, 3, 4, 5];
     return THAI_DAYS.filter((d) => ids.includes(d.id));
@@ -273,6 +286,15 @@ export function TimetableModule({
     }
     return entries;
   }, [entries, viewMode, effectiveClassroomId, effectiveTeacherId]);
+
+  const week = useMemo(() => {
+    const days = new Set(workingDays.map(d => d.id));
+    const slots = new Set(nonBreakSlots.map(slot => slot.id));
+    const occupied = new Set(filteredEntries
+      .filter(e => days.has(e.dayOfWeek) && slots.has(e.timeSlotId))
+      .map(e => e.dayOfWeek + '-' + e.timeSlotId)).size;
+    return { occupied, total: days.size * slots.size };
+  }, [workingDays, nonBreakSlots, filteredEntries]);
 
   const currentTitle = useMemo(() => {
     if (viewMode === 'classroom') {
@@ -505,7 +527,7 @@ export function TimetableModule({
     mutatingRef.current = true;
     setSaveState('saving');
     try {
-      await unwrap(getElectronAPI().deleteTimetableEntry(entry.id));
+      await unwrap(getDesktopAPI().deleteTimetableEntry(entry.id));
       pushHistory({
         kind: 'delete',
         deletedEntryId: entry.id,
@@ -571,7 +593,7 @@ export function TimetableModule({
     setSaveState('saving');
 
     try {
-      const api = getElectronAPI();
+      const api = getDesktopAPI();
 
       // 2. Dropped from Subject Library -> Add 1..N consecutive periods atomically
       if (dragged.source === 'library') {
@@ -713,7 +735,7 @@ export function TimetableModule({
     mutatingRef.current = true;
     setSaveState('saving');
     try {
-      const api = getElectronAPI();
+      const api = getDesktopAPI();
       let redoAction: HistoryAction = last;
 
       if (last.kind === 'add') {
@@ -751,7 +773,7 @@ export function TimetableModule({
     mutatingRef.current = true;
     setSaveState('saving');
     try {
-      const api = getElectronAPI();
+      const api = getDesktopAPI();
       let undoAction: HistoryAction = next;
 
       if (next.kind === 'add') {
@@ -806,7 +828,7 @@ export function TimetableModule({
     setScanningSchool(true);
     try {
       const report = await unwrap(
-        getElectronAPI().scanAllConflicts({
+        getDesktopAPI().scanAllConflicts({
           academicYearId: activeYear?.id,
           semesterId: activeSemester?.id,
         })
@@ -873,7 +895,7 @@ export function TimetableModule({
       canvas.width = 1;
       canvas.height = 1;
       const res = await unwrap(
-        getElectronAPI().bulkSaveSinglePngDialog({ defaultFileName, base64Data })
+        getDesktopAPI().bulkSaveSinglePngDialog({ defaultFileName, base64Data })
       );
       onNotify(`บันทึกไฟล์ภาพ PNG สำเร็จ: ${res.filePath}`, 'success');
     } catch (err) {
@@ -908,11 +930,11 @@ export function TimetableModule({
 
     setSaveState('saving');
     try {
-      await unwrap(getElectronAPI().deleteTimetableEntriesBatch(targets.map((e) => e.id)));
+      await unwrap(getDesktopAPI().deleteTimetableEntriesBatch(targets.map((e) => e.id)));
       clearConflictHighlights();
       await onRefresh();
       markSaved();
-      onNotify(`เคลียร์ตารางเรียนเรียบร้อยแล้ว (${targets.length} คาบ)`, 'success');
+      onNotify(`ล้างตารางเรียนเรียบร้อยแล้ว (${targets.length} คาบ)`, 'success');
     } catch (err) {
       setSaveState('idle');
       onNotify(err instanceof Error ? err.message : 'เคลียร์ตารางเรียนไม่สำเร็จ', 'error');
@@ -922,7 +944,7 @@ export function TimetableModule({
   async function handleToggleLock(entry: TimetableEntry) {
     try {
       const nextLocked = !entry.isLocked;
-      await unwrap(getElectronAPI().toggleTimetableEntryLock(entry.id, nextLocked));
+      await unwrap(getDesktopAPI().toggleTimetableEntryLock(entry.id, nextLocked));
       await onRefresh();
       onNotify(
         nextLocked
@@ -949,7 +971,7 @@ export function TimetableModule({
     setSaving(true);
     setSaveState('saving');
     try {
-      const api = getElectronAPI();
+      const api = getDesktopAPI();
       const payload: EntryPayload = {
         academicYearId: activeYear.id,
         semesterId: activeSemester.id,
@@ -1000,7 +1022,7 @@ export function TimetableModule({
     setCreatingClass(true);
     try {
       const created = await unwrap(
-        getElectronAPI().createClassroom({
+        getDesktopAPI().createClassroom({
           name: cleanName,
           gradeLevel: quickClassGrade.trim() || 'มัธยมศึกษาปีที่ 1',
           homeroomTeacherId: quickClassTeacherId ? Number(quickClassTeacherId) : null,
@@ -1026,16 +1048,17 @@ export function TimetableModule({
 
   return (
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => { dropTarget.current = null; setActiveDrag(null); }}>
-      <div className="space-y-4">
-        {/* Top Floating Control Bar */}
-        <div className="no-print ios-card p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="planner" data-compact={compact}>
+        {/* View selection and editing tools */}
+        <div className="no-print ios-card planner-tools">
+          <div className="planner-toolbar">
             {/* Left: Sidebar toggle + View Switcher + Selector */}
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="planner-select flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
                 className="h-9 rounded-xl px-2.5"
+                aria-pressed={showLibrary}
                 onClick={() => setShowLibrary((v) => !v)}
                 title={showLibrary ? 'ซ่อนคลังรายวิชา' : 'แสดงคลังรายวิชา'}
               >
@@ -1081,7 +1104,7 @@ export function TimetableModule({
               {viewMode === 'classroom' && (
                 <div className="flex items-center gap-1.5">
                   <Select
-                    value={effectiveClassroomId}
+                    aria-label="เลือกห้องเรียน" value={effectiveClassroomId}
                     onChange={(e) => {
                       setSelectedClassroomId(e.target.value);
                       setFocusedSubjectId(null);
@@ -1110,7 +1133,7 @@ export function TimetableModule({
 
               {viewMode === 'teacher' && (
                 <Select
-                  value={effectiveTeacherId}
+                  aria-label="เลือกครูผู้สอน" value={effectiveTeacherId}
                   onChange={(e) => {
                     setSelectedTeacherId(e.target.value);
                     setFocusedSubjectId(null);
@@ -1125,10 +1148,68 @@ export function TimetableModule({
                   ))}
                 </Select>
               )}
+              {viewMode !== 'all' && (
+                <div className="flex items-center rounded-xl border">
+                  <Button variant="ghost" size="icon" title="ก่อนหน้า" disabled={targetIndex <= 0} onClick={() => stepTarget(-1)}><ChevronLeft size={16}/></Button>
+                  <span className="text-xs tabular-nums">{targetIndex + 1}/{targets.length}</span>
+                  <Button variant="ghost" size="icon" title="ถัดไป" disabled={targetIndex >= targets.length - 1} onClick={() => stepTarget(1)}><ChevronRight size={16}/></Button>
+                </div>
+              )}
+              <div className="ml-auto flex items-center gap-2">
+                <Button variant="ghost" size="sm" aria-pressed={compact} title="สลับความสูงของแถว" onClick={() => setCompact(v => !v)}>
+                  <Rows3 size={16}/> {compact ? 'ขนาดปกติ' : 'กระชับ'}
+                </Button>
+                <Button variant="secondary" size="sm" className="planner-share" popoverTarget="planner-export">
+                  <Share size={15}/> ส่งออก
+                </Button>
+                <div id="planner-export" popover="auto" onClick={e => e.currentTarget.hidePopover()}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 rounded-lg px-2 text-xs hover:bg-white"
+                    onClick={() =>
+                      onExportExcel({
+                        classroomId: viewMode === 'classroom' ? Number(effectiveClassroomId) : undefined,
+                        teacherId: viewMode === 'teacher' ? Number(effectiveTeacherId) : undefined,
+                        title: currentTitle,
+                      })
+                    }
+                    title="ส่งออก Excel"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" /> Excel
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 rounded-lg px-2 text-xs hover:bg-white"
+                    onClick={handleExportCurrentPng}
+                    title="บันทึกเป็นภาพ PNG (1 รูป)"
+                  >
+                    <ImageIcon className="h-3.5 w-3.5 text-indigo-600" /> รูปภาพ PNG
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 rounded-lg px-2 text-xs hover:bg-white"
+                    onClick={onExportPdf}
+                    title="บันทึก PDF"
+                  >
+                    <FileDown className="h-3.5 w-3.5 text-rose-600" /> PDF
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 rounded-lg px-2 text-xs hover:bg-white"
+                    onClick={onPrint}
+                    title="พิมพ์"
+                  >
+                    <Printer className="h-3.5 w-3.5 text-blue-600" /> พิมพ์
+                  </Button>
+                </div>
+              </div>
             </div>
 
-            {/* Right: Undo/Redo, Copy Mode, Auto-Save Pill, Actions */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="planner-actions flex flex-wrap items-center gap-2">
               {/* Auto-Save Status Indicator */}
               {saveState === 'saving' && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
@@ -1139,7 +1220,7 @@ export function TimetableModule({
               {saveState === 'saved' && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
                   <CheckCircle2 className="h-3 w-3" />
-                  Saved {lastSavedAt}
+                  บันทึกแล้ว {lastSavedAt}
                 </span>
               )}
 
@@ -1154,7 +1235,7 @@ export function TimetableModule({
                   title="ย้อนกลับ (Ctrl+Z)"
                 >
                   <Undo2 className="h-3.5 w-3.5" />
-                  <span className="hidden xl:inline">Undo</span>
+                  <span className="hidden xl:inline">ย้อนกลับ</span>
                 </Button>
                 <Button
                   variant="ghost"
@@ -1165,7 +1246,7 @@ export function TimetableModule({
                   title="ทำซ้ำ (Ctrl+Y)"
                 >
                   <Redo2 className="h-3.5 w-3.5" />
-                  <span className="hidden xl:inline">Redo</span>
+                  <span className="hidden xl:inline">ทำซ้ำ</span>
                 </Button>
               </div>
 
@@ -1204,7 +1285,7 @@ export function TimetableModule({
                 ) : (
                   <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
                 )}
-                ตรวจชน
+                ตรวจคาบซ้อน
               </Button>
 
               {highlightedCellKeys.size > 0 && (
@@ -1221,59 +1302,14 @@ export function TimetableModule({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-xl border-rose-200 px-2.5 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                className="ml-auto h-8 rounded-xl border-rose-200 px-2.5 text-xs font-medium text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                 onClick={handleClearCurrentTimetable}
                 disabled={filteredEntries.length === 0}
-                title="เคลียร์คาบสอนในตารางที่กำลังแสดงอยู่"
+                title="ล้างคาบสอนในตารางที่กำลังแสดงอยู่"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">เคลียร์ตาราง</span>
               </Button>
-
-              <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50/60 p-0.5">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 rounded-lg px-2 text-xs hover:bg-white"
-                  onClick={() =>
-                    onExportExcel({
-                      classroomId: viewMode === 'classroom' ? Number(effectiveClassroomId) : undefined,
-                      teacherId: viewMode === 'teacher' ? Number(effectiveTeacherId) : undefined,
-                      title: currentTitle,
-                    })
-                  }
-                  title="ส่งออก Excel"
-                >
-                  <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 rounded-lg px-2 text-xs hover:bg-white"
-                  onClick={handleExportCurrentPng}
-                  title="บันทึกเป็นภาพ PNG (1 รูป)"
-                >
-                  <ImageIcon className="h-3.5 w-3.5 text-indigo-600" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 rounded-lg px-2 text-xs hover:bg-white"
-                  onClick={onExportPdf}
-                  title="บันทึก PDF"
-                >
-                  <FileDown className="h-3.5 w-3.5 text-rose-600" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 rounded-lg px-2 text-xs hover:bg-white"
-                  onClick={onPrint}
-                  title="พิมพ์"
-                >
-                  <Printer className="h-3.5 w-3.5 text-blue-600" />
-                </Button>
-              </div>
             </div>
           </div>
         </div>
@@ -1282,7 +1318,7 @@ export function TimetableModule({
         <TrashDropZone visible={activeDrag?.source === 'entry'} />
 
         {/* Two-Panel Workspace: Left Subject Library + Right Timetable Grid */}
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+        <div className="planner-body">
           {showLibrary && (
             <SubjectLibrarySidebar
               subjects={subjects}
@@ -1308,9 +1344,9 @@ export function TimetableModule({
           )}
 
           {/* Main Timetable Grid Canvas */}
-          <div className="print-full-width min-w-0 flex-1 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+          <div className="planner-board print-full-width min-w-0 flex-1 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
             {/* Title Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-50/80 via-white to-blue-50/40 px-5 py-3.5">
+            <div className="planner-heading flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
               <div className="flex items-center gap-3">
                 {settings.schoolLogo ? (
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white p-1 shadow-2xs">
@@ -1349,11 +1385,12 @@ export function TimetableModule({
             </div>
 
             {/* Timetable Table */}
-            <div className="w-full overflow-hidden">
-              <table className="w-full table-fixed border-collapse text-xs">
+            <div className="planner-scroll" tabIndex={0} aria-label="ตารางเรียนรายสัปดาห์">
+              <table className="w-full table-fixed border-collapse text-xs" style={{'--grid-width': (82 + timeSlots.length * 96) + 'px'} as React.CSSProperties}>
+                <caption className="sr-only">{currentTitle}</caption>
                 <thead>
                   <tr className="border-b border-slate-200/80 bg-slate-50/90">
-                    <th className="w-20 border-r border-slate-200/70 px-2 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    <th scope="col" className="w-20 border-r border-slate-200/70 px-2 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500">
                       วัน / คาบ
                     </th>
                     {timeSlots.map((slot) => (
@@ -1409,7 +1446,7 @@ export function TimetableModule({
                     const dayCount = filteredEntries.filter((e) => e.dayOfWeek === day.id).length;
 
                     return (
-                      <tr key={day.id} className={`transition-colors ${dayStyle.rowHover}`}>
+                      <tr key={day.id} data-today={day.id === (new Date().getDay() || 7)} className={`transition-colors ${dayStyle.rowHover}`}>
                         {/* Leftmost Day Column */}
                         <td className="border-r border-slate-200/70 bg-slate-50/40 px-2 py-2 align-middle">
                           <div className="flex items-center gap-1.5">
@@ -1418,7 +1455,7 @@ export function TimetableModule({
                               style={{ backgroundColor: dayStyle.dot }}
                             />
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-bold text-slate-800">{day.name}</div>
+                              <div className="day-name truncate text-xs font-bold text-slate-800">{day.name}</div>
                               <span
                                 className={`mt-0.5 inline-block rounded-full px-1.5 py-0.2 text-[9px] font-semibold ${dayStyle.badgeBg} ${dayStyle.badgeText}`}
                               >
@@ -1493,6 +1530,19 @@ export function TimetableModule({
                   })}
                 </tbody>
               </table>
+            </div>
+            <div className="no-print planner-summary">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-[var(--ios-blue)]"/>
+                มีคาบสอน {week.occupied} ช่อง
+                <span className="ml-2 h-2 w-2 rounded-full border border-current"/>
+                ว่าง {week.total - week.occupied} ช่อง
+              </div>
+              <div className="h-1.5 min-w-10 flex-1 overflow-hidden rounded-full bg-[var(--ios-surface-3)]">
+                <div className="h-full rounded-full bg-[var(--ios-blue)] transition-[width]"
+                  style={{width: (week.total ? 100 * week.occupied / week.total : 0) + '%'}} />
+              </div>
+              <span>รวม {week.total} ช่องต่อสัปดาห์</span>
             </div>
           </div>
         </div>

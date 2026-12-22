@@ -24,7 +24,7 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { getElectronAPI, unwrap } from '@/lib/api';
+import { getDesktopAPI, unwrap } from '@/lib/api';
 import {
   renderClassroomTimetableCanvas,
   renderCombinedClassroomsTimetableCanvas,
@@ -150,8 +150,8 @@ export function BulkExportModule({
 
   // Listen for backend PDF progress events
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.electronAPI?.onBulkExportProgress) return;
-    return window.electronAPI.onBulkExportProgress((ev) => {
+    if (typeof window === 'undefined' || !window.desktopAPI?.onBulkExportProgress) return;
+    return window.desktopAPI.onBulkExportProgress((ev) => {
       setProgress(ev);
     });
   }, []);
@@ -362,7 +362,7 @@ export function BulkExportModule({
     const reader = new FileReader();
     reader.onload = async () => {
       try {
-        await unwrap(getElectronAPI().updateSettings({ schoolLogo: String(reader.result || '') }));
+        await unwrap(getDesktopAPI().updateSettings({ schoolLogo: String(reader.result || '') }));
         await onRefresh();
         onNotify('อัปโหลดโลโก้โรงเรียนแล้ว', 'success');
       } catch (err) {
@@ -375,7 +375,7 @@ export function BulkExportModule({
 
   async function handleClearLogo() {
     try {
-      await unwrap(getElectronAPI().updateSettings({ schoolLogo: '' }));
+      await unwrap(getDesktopAPI().updateSettings({ schoolLogo: '' }));
       await onRefresh();
       onNotify('ลบโลโก้โรงเรียนแล้ว', 'success');
     } catch (err) {
@@ -396,7 +396,7 @@ export function BulkExportModule({
     setLastExport(null);
 
     try {
-      const api = getElectronAPI();
+      const api = getDesktopAPI();
 
       if (entityMode === 'classrooms') {
         const total = selectedClassroomsSorted.length;
@@ -704,7 +704,7 @@ export function BulkExportModule({
   async function handleOpenSavedLocation() {
     if (!lastExport?.path) return;
     try {
-      await unwrap(getElectronAPI().bulkOpenLocation(lastExport.path));
+      await unwrap(getDesktopAPI().bulkOpenLocation(lastExport.path));
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'ไม่สามารถเปิดโฟลเดอร์ได้', 'error');
     }
@@ -740,7 +740,7 @@ export function BulkExportModule({
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+      <div className="export-layout grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* LEFT COLUMN: TEACHER OR CLASSROOM SELECTION */}
         <Card className="xl:col-span-5">
           <CardHeader className="pb-3">
@@ -804,11 +804,11 @@ export function BulkExportModule({
               <div className="flex gap-1.5">
                 <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={selectAllFiltered}>
                   <CheckSquare className="h-3.5 w-3.5 text-blue-600" />
-                  Select All
+                  เลือกทั้งหมด
                 </Button>
                 <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={deselectAllFiltered}>
                   <Square className="h-3.5 w-3.5 text-slate-400" />
-                  Deselect All
+                  ยกเลิกทั้งหมด
                 </Button>
               </div>
               <span className="text-[11px] text-muted-foreground">
@@ -903,8 +903,8 @@ export function BulkExportModule({
             <CardHeader className="pb-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <CardTitle className="text-base">ตั้งค่าการส่งออก (Bulk Export)</CardTitle>
-                  <CardDescription>ทำงาน Offline 100% ด้วยข้อมูลจริงจาก SQLite และฟอนต์ไทยฝังในตัว</CardDescription>
+                  <CardTitle className="text-base">รูปแบบไฟล์</CardTitle>
+                  <CardDescription>ปรับขนาดกระดาษและแบบอักษรสำหรับชุดตารางที่เลือก</CardDescription>
                 </div>
                 {/* School Logo Quick Upload */}
                 <div className="flex items-center gap-1.5">
@@ -1112,12 +1112,12 @@ export function BulkExportModule({
                     {exporting
                       ? 'กำลังส่งออก...'
                       : exportFormat === 'pdf'
-                        ? `Export PDF (${activeCount} หน้า)`
+                        ? `ส่งออก PDF (${activeCount} หน้า)`
                         : pngPackageMode === 'single'
-                          ? `Export PNG 1 รูป (${activeCount} รายการ)`
+                          ? `ส่งออก PNG 1 รูป (${activeCount} รายการ)`
                           : pngPackageMode === 'zip'
-                            ? `Export PNG ZIP (${activeCount} ไฟล์)`
-                            : `Export PNG หลายรูป (${activeCount} ไฟล์)`}
+                            ? `ส่งออก PNG ZIP (${activeCount} ไฟล์)`
+                            : `ส่งออก PNG หลายรูป (${activeCount} ไฟล์)`}
                   </Button>
                 </div>
               </div>
@@ -1146,7 +1146,7 @@ export function BulkExportModule({
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
               <div className="flex items-center gap-2">
                 <Eye className="h-4 w-4 text-blue-600" />
-                <CardTitle className="text-sm">ตัวอย่างก่อนบันทึก (Preview)</CardTitle>
+                <CardTitle className="text-sm">ตัวอย่างก่อนบันทึก</CardTitle>
               </div>
               {activeCount > 0 && (
                 <div className="flex items-center gap-1.5">

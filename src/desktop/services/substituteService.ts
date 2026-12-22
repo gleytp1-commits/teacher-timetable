@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import { writeFile } from '@tauri-apps/plugin-fs';
+import { join } from '@tauri-apps/api/path';
 import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PDFDocument, rgb } from 'pdf-lib';
@@ -307,18 +307,10 @@ export function deleteSubstitution(id: number) {
   persistDatabase();
 }
 
-function resolveThaiFont(fileName: string): string {
-  const candidates = [
-    path.join(process.resourcesPath || '', 'fonts', fileName),
-    path.join(__dirname, '..', 'build', 'fonts', fileName),
-    path.join(__dirname, '..', '..', 'build', 'fonts', fileName),
-    path.join(process.cwd(), 'build', 'fonts', fileName),
-    path.join(process.cwd(), 'public', 'fonts', fileName),
-  ];
-  for (const p of candidates) {
-    if (p && fs.existsSync(p)) return p;
-  }
-  throw new Error(`ไม่พบไฟล์ฟอนต์ ${fileName}`);
+async function fontBytes(fileName: string) {
+  const res=await fetch('/fonts/' + encodeURIComponent(fileName));
+  if(!res.ok) throw new Error('ไม่พบฟอนต์ ' + fileName);
+  return new Uint8Array(await res.arrayBuffer());
 }
 
 /**
@@ -336,8 +328,8 @@ export async function exportSubstitutionNoticePdf(
   const cfg = service.getAppSettings();
   const pdfDoc = await PDFDocument.create();
   pdfDoc.registerFontkit(fontkit);
-  const fontRegular = await pdfDoc.embedFont(fs.readFileSync(resolveThaiFont('Sarabun-Regular.ttf')), { subset: true });
-  const fontBold = await pdfDoc.embedFont(fs.readFileSync(resolveThaiFont('Sarabun-Bold.ttf')), { subset: true });
+  const fontRegular = await pdfDoc.embedFont(await fontBytes('Sarabun-Regular.ttf'), { subset: true });
+  const fontBold = await pdfDoc.embedFont(await fontBytes('Sarabun-Bold.ttf'), { subset: true });
 
   const page = pdfDoc.addPage([595.28, 841.89]); // A4 Portrait
   const { width, height } = page.getSize();
@@ -443,7 +435,6 @@ export async function exportSubstitutionNoticePdf(
   });
 
   const pdfBytes = await pdfDoc.save();
-  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-  fs.writeFileSync(outputPath, pdfBytes);
+  await writeFile(outputPath, pdfBytes);
   return { filePath: outputPath, count: items.length };
 }

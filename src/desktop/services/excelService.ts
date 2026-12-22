@@ -1,3 +1,4 @@
+import {readFile,writeFile} from '@tauri-apps/plugin-fs';
 import ExcelJS from 'exceljs';
 import {
   getAppSettings,
@@ -215,5 +216,5 @@ export async function exportTimetableToExcel(
     { width: 42 },
   ];
 
-  await workbook.xlsx.writeFile(filePath);
+  await writeFile(filePath, new Uint8Array(await workbook.xlsx.writeBuffer()));
 }

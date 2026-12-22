@@ -1,136 +1,56 @@
 import initSqlJs, { Database as SqlJsDatabase, SqlJsStatic } from 'sql.js';
 import { drizzle, SQLJsDatabase } from 'drizzle-orm/sql-js';
-import path from 'path';
-import fs from 'fs';
+import { invoke } from '@tauri-apps/api/core';
 import * as schema from './schema';
 
 export type AppDatabase = SQLJsDatabase<typeof schema>;
+let sqlStatic: SqlJsStatic;
+let sqliteInstance: SqlJsDatabase;
+let drizzleInstance: AppDatabase;
+let dirty = false;
 
-let sqlStatic: SqlJsStatic | null = null;
-let sqliteInstance: SqlJsDatabase | null = null;
-let drizzleInstance: AppDatabase | null = null;
-let currentDbPath = '';
-let currentBackupDir = '';
-let currentUserDataPath = '';
-
-export function getDbPath(): string {
-  return currentDbPath;
+export function getDb() { return drizzleInstance; }
+export function getRawSqlite() { return sqliteInstance; }
+export function persistDatabase() { dirty = true; }
+export function snapshot() {
+  const bytes = sqliteInstance.export();
+  sqliteInstance.run('PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF');
+  return bytes;
 }
-
-export function getBackupDir(): string {
-  return currentBackupDir;
-}
-
-export function getUserDataPath(): string {
-  return currentUserDataPath;
-}
-
-export function getDb(): AppDatabase {
-  if (!drizzleInstance) {
-    throw new Error('Database has not been initialized yet.');
+export function replaceDatabase(bytes?: Uint8Array) {
+  const next = new sqlStatic.Database(bytes?.length ? bytes : undefined);
+  if (bytes?.length) {
+    try {
+      if (next.exec('PRAGMA quick_check')[0]?.values[0]?.[0] !== 'ok') throw Error('ไฟล์ฐานข้อมูลเสียหาย');
+      for (const name of ['teachers','subjects','classrooms','timetable_entries','academic_years','semesters','settings','time_slots']) {
+        if (!next.exec("SELECT name FROM sqlite_master WHERE type='table' AND name='" + name + "'").length)
+          throw Error('ไฟล์นี้ไม่ใช่ฐานข้อมูลตารางสอน');
+      }
+    } catch (err) { next.close(); throw err; }
   }
-  return drizzleInstance;
-}
-
-export function getRawSqlite(): SqlJsDatabase {
-  if (!sqliteInstance) {
-    throw new Error('SQLite instance has not been initialized yet.');
-  }
-  return sqliteInstance;
-}
-
-function resolveSqlWasmPath(): string {
-  // Works both in dev (node_modules) and packaged Electron (extraResources / asar.unpacked)
-  const candidates = [
-    path.join(process.resourcesPath || '', 'sql-wasm.wasm'),
-    path.join(process.resourcesPath || '', 'app.asar.unpacked', 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm'),
-    path.join(__dirname, '..', 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm'),
-    path.join(__dirname, '..', '..', 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm'),
-    path.join(process.cwd(), 'node_modules', 'sql.js', 'dist', 'sql-wasm.wasm'),
-  ];
-  for (const candidate of candidates) {
-    if (candidate && fs.existsSync(candidate)) {
-      return candidate;
-    }
-  }
-  return require.resolve('sql.js/dist/sql-wasm.wasm');
-}
-
-async function ensureSqlJs(): Promise<SqlJsStatic> {
-  if (!sqlStatic) {
-    const wasmPath = resolveSqlWasmPath();
-    const wasmBinary = fs.readFileSync(wasmPath);
-    sqlStatic = await initSqlJs({ wasmBinary: wasmBinary.buffer.slice(wasmBinary.byteOffset, wasmBinary.byteOffset + wasmBinary.byteLength) });
-  }
-  return sqlStatic;
-}
-
-/**
- * Atomically persist the in-memory SQLite database to disk so data is never lost
- * on crash, power-off, restart, or application update.
- */
-export function persistDatabase(): void {
-  if (!sqliteInstance || !currentDbPath) return;
-  const data = sqliteInstance.export();
-  const buffer = Buffer.from(data);
-  const tmpPath = `${currentDbPath}.tmp`;
-  fs.writeFileSync(tmpPath, buffer);
-  fs.renameSync(tmpPath, currentDbPath);
-}
-
-export async function initDatabase(userDataPath: string): Promise<{ db: AppDatabase; dbPath: string }> {
-  currentUserDataPath = userDataPath;
-  const dataDir = path.join(userDataPath, 'data');
-  const backupDir = path.join(userDataPath, 'backups');
-  fs.mkdirSync(dataDir, { recursive: true });
-  fs.mkdirSync(backupDir, { recursive: true });
-
-  currentDbPath = path.join(dataDir, 'teacher-timetable.db');
-  currentBackupDir = backupDir;
-
-  await openConnection();
+  sqliteInstance?.close();
+  sqliteInstance = next;
+  sqliteInstance.run('PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF');
+  drizzleInstance = drizzle(sqliteInstance,{schema});
   createTablesIfNotExist();
   ensureColumnMigrations();
-  seedInitialDataIfEmpty();
-  // Migrate placeholder GitHub owner from initial build to real repository owner
-  getRawSqlite().run("UPDATE settings SET value = 'gleytp1-commits' WHERE key = 'githubOwner' AND value = 'school-dev'");
-  persistDatabase();
-
-  return { db: drizzleInstance!, dbPath: currentDbPath };
+  if (!bytes?.length) seedInitialDataIfEmpty();
+  dirty = true;
 }
-
-async function openConnection(): Promise<void> {
-  const SQL = await ensureSqlJs();
-  if (sqliteInstance) {
-    try {
-      sqliteInstance.close();
-    } catch {
-      // ignore
-    }
-  }
-  if (fs.existsSync(currentDbPath)) {
-    const fileBuffer = fs.readFileSync(currentDbPath);
-    sqliteInstance = new SQL.Database(new Uint8Array(fileBuffer));
-  } else {
-    sqliteInstance = new SQL.Database();
-  }
-  sqliteInstance.run('PRAGMA foreign_keys = ON;');
-  drizzleInstance = drizzle(sqliteInstance, { schema });
+export async function flushDatabase() {
+  if (!dirty) return;
+  await invoke('save_database', snapshot());
+  dirty = false;
 }
-
-export function closeDatabase(): void {
-  if (sqliteInstance) {
-    try {
-      persistDatabase();
-      sqliteInstance.close();
-    } catch {
-      // ignore
-    }
-    sqliteInstance = null;
-    drizzleInstance = null;
-  }
+export async function reloadDatabase() {
+  const bytes = await invoke<ArrayBuffer>('read_database');
+  replaceDatabase(new Uint8Array(bytes));
+  await flushDatabase();
 }
-
+export async function initDatabase() {
+  sqlStatic = await initSqlJs({ locateFile: () => '/sql-wasm.wasm' });
+  await reloadDatabase();
+}
 function createTablesIfNotExist(): void {
   const db = getRawSqlite();
   db.run(`
@@ -468,140 +388,4 @@ function seedInitialDataIfEmpty(): void {
       );
     }
   }
-}
-
-export function pruneOldBackups(maxBackups = 10): number {
-  const limit = Math.max(1, Math.min(100, Number(maxBackups) || 10));
-  const list = listDatabaseBackups();
-  if (list.length <= limit) return 0;
-  let removed = 0;
-  for (const old of list.slice(limit)) {
-    try {
-      if (fs.existsSync(old.filePath)) {
-        fs.unlinkSync(old.filePath);
-        removed += 1;
-      }
-    } catch {
-      // ignore individual unlink failures
-    }
-  }
-  return removed;
-}
-
-export async function resetDatabaseFull(): Promise<void> {
-  closeDatabase();
-  if (currentDbPath && fs.existsSync(currentDbPath)) {
-    fs.unlinkSync(currentDbPath);
-  }
-  await openConnection();
-  createTablesIfNotExist();
-  ensureColumnMigrations();
-  seedInitialDataIfEmpty();
-  persistDatabase();
-}
-
-export async function createDatabaseBackup(
-  destinationPath?: string,
-  reason = 'manual',
-  maxBackups?: number
-): Promise<{ fileName: string; filePath: string; sizeBytes: number; createdAt: string; reason: string }> {
-  const db = getRawSqlite();
-  fs.mkdirSync(currentBackupDir, { recursive: true });
-
-  const now = new Date();
-  const stamp = now
-    .toISOString()
-    .replace(/[:.]/g, '-')
-    .replace('T', '_')
-    .slice(0, 19);
-  const safeReason = reason.replace(/[^a-zA-Z0-9_-]/g, '');
-  const fileName = `timetable-backup_${stamp}_${safeReason || 'manual'}.db`;
-  const targetPath = destinationPath || path.join(currentBackupDir, fileName);
-
-  const exported = db.export();
-  fs.writeFileSync(targetPath, Buffer.from(exported));
-
-  if (!destinationPath && maxBackups && maxBackups > 0) {
-    pruneOldBackups(maxBackups);
-  }
-
-  const stat = fs.statSync(targetPath);
-  return {
-    fileName: path.basename(targetPath),
-    filePath: targetPath,
-    sizeBytes: stat.size,
-    createdAt: now.toISOString(),
-    reason: safeReason || 'manual',
-  };
-}
-
-export function listDatabaseBackups(): {
-  fileName: string;
-  filePath: string;
-  sizeBytes: number;
-  createdAt: string;
-  reason: string;
-}[] {
-  if (!currentBackupDir || !fs.existsSync(currentBackupDir)) return [];
-  return fs
-    .readdirSync(currentBackupDir)
-    .filter((f) => f.endsWith('.db'))
-    .map((fileName) => {
-      const filePath = path.join(currentBackupDir, fileName);
-      const stat = fs.statSync(filePath);
-      const parts = fileName.replace(/\.db$/, '').split('_');
-      const reason = parts.length >= 4 ? parts[parts.length - 1] : 'manual';
-      return {
-        fileName,
-        filePath,
-        sizeBytes: stat.size,
-        createdAt: stat.mtime.toISOString(),
-        reason,
-      };
-    })
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-}
-
-export async function restoreDatabaseFromBackup(sourcePath: string): Promise<void> {
-  if (!fs.existsSync(sourcePath)) {
-    throw new Error('ไม่พบไฟล์สำรองข้อมูลที่ระบุ');
-  }
-
-  const SQL = await ensureSqlJs();
-  const buf = fs.readFileSync(sourcePath);
-
-  // Validate SQLite header & required tables before replacing active DB
-  let testDb: SqlJsDatabase | null = null;
-  try {
-    testDb = new SQL.Database(new Uint8Array(buf));
-    const res = testDb.exec("SELECT name FROM sqlite_master WHERE type='table'");
-    const tableNames = new Set((res[0]?.values || []).map((row) => String(row[0])));
-    const required = ['teachers', 'subjects', 'classrooms', 'time_slots', 'timetable_entries'];
-    for (const req of required) {
-      if (!tableNames.has(req)) {
-        throw new Error(`ไฟล์สำรองไม่ถูกต้อง (ไม่พบตาราง ${req})`);
-      }
-    }
-  } finally {
-    if (testDb) {
-      try {
-        testDb.close();
-      } catch {
-        // ignore
-      }
-    }
-  }
-
-  // Safety backup before restoring
-  await createDatabaseBackup(undefined, 'pre-restore');
-
-  // Close current DB and copy backup file into live path
-  closeDatabase();
-  fs.copyFileSync(sourcePath, currentDbPath);
-
-  // Reopen connection and ensure schema is up-to-date
-  await openConnection();
-  createTablesIfNotExist();
-  ensureColumnMigrations();
-  persistDatabase();
 }

@@ -1,3 +1,4 @@
+import {readFile,writeFile} from '@tauri-apps/plugin-fs';
 import ExcelJS from 'exceljs';
 import { and, eq } from 'drizzle-orm';
 import { getDb, getRawSqlite, persistDatabase } from '../db/database';
@@ -83,7 +84,7 @@ export async function generateImportTemplateExcel(outputPath: string): Promise<{
   shAssign.addRow(['T101', 'ค31101', 'ม.4/1', '', 3, 1]);
   shAssign.addRow(['T102', 'ท31101', 'ม.4/1', '', 2, 1]);
 
-  await wb.xlsx.writeFile(outputPath);
+  await writeFile(outputPath, new Uint8Array(await wb.xlsx.writeBuffer()));
   return { filePath: outputPath };
 }
 
@@ -96,7 +97,7 @@ export async function importSchoolDataFromExcel(
   targetTerm: { academicYearId: number; semesterId: number }
 ): Promise<ExcelImportSummary> {
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.readFile(inputPath);
+  await wb.xlsx.load(await readFile(inputPath) as unknown as ExcelJS.Buffer);
 
   const summary: ExcelImportSummary = {
     teachersAdded: 0,

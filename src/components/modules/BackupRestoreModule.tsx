@@ -13,7 +13,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { getElectronAPI, unwrap } from '@/lib/api';
+import { getDesktopAPI, unwrap } from '@/lib/api';
 import { formatBytes, formatThaiDateTime } from '@/lib/utils';
 import type { BackupFileInfo } from '@/types/timetable';
 
@@ -29,7 +29,7 @@ export function BackupRestoreModule({ dbPath, onRefreshAll, onNotify }: BackupRe
 
   const loadBackups = useCallback(async () => {
     try {
-      const list = await unwrap(getElectronAPI().listBackups());
+      const list = await unwrap(getDesktopAPI().listBackups());
       setBackups(list);
     } catch {
       // ignore
@@ -44,7 +44,7 @@ export function BackupRestoreModule({ dbPath, onRefreshAll, onNotify }: BackupRe
     setBusy(true);
     try {
       const created = await unwrap(
-        getElectronAPI().createBackup({ customLocation, reason: customLocation ? 'custom' : 'manual' })
+        getDesktopAPI().createBackup({ customLocation, reason: customLocation ? 'custom' : 'manual' })
       );
       onNotify(`สำรองฐานข้อมูลสำเร็จ: ${created.fileName}`, 'success');
       await loadBackups();
@@ -64,7 +64,7 @@ export function BackupRestoreModule({ dbPath, onRefreshAll, onNotify }: BackupRe
 
     setBusy(true);
     try {
-      await unwrap(getElectronAPI().restoreBackup(filePath));
+      await unwrap(getDesktopAPI().restoreBackup(filePath));
       onNotify('กู้คืนฐานข้อมูลเรียบร้อยแล้ว ข้อมูลทั้งหมดถูกโหลดใหม่แล้ว', 'success');
       await loadBackups();
       await onRefreshAll();
@@ -79,7 +79,7 @@ export function BackupRestoreModule({ dbPath, onRefreshAll, onNotify }: BackupRe
   async function handleDeleteBackup(b: BackupFileInfo) {
     if (!window.confirm(`ยืนยันการลบไฟล์สำรอง ${b.fileName}?`)) return;
     try {
-      await unwrap(getElectronAPI().deleteBackup(b.filePath));
+      await unwrap(getDesktopAPI().deleteBackup(b.filePath));
       onNotify('ลบไฟล์สำรองเรียบร้อยแล้ว', 'success');
       await loadBackups();
     } catch (err) {
@@ -88,15 +88,15 @@ export function BackupRestoreModule({ dbPath, onRefreshAll, onNotify }: BackupRe
   }
 
   return (
-    <div className="space-y-4">
+    <div className="backup-layout space-y-4">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <HardDrive className="h-5 w-5 text-blue-600" />
-            ตำแหน่งจัดเก็บฐานข้อมูล (SQLite Offline Database)
+            ฐานข้อมูลในเครื่อง
           </CardTitle>
           <CardDescription>
-            ฐานข้อมูลถูกแยกออกจากโฟลเดอร์ติดตั้งโปรแกรม ข้อมูลจะไม่สูญหายเมื่อปิดเครื่องหรืออัปเดตเวอร์ชันใหม่
+            โปรแกรมเก็บไฟล์ SQLite แยกจากโฟลเดอร์ติดตั้ง
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -105,7 +105,7 @@ export function BackupRestoreModule({ dbPath, onRefreshAll, onNotify }: BackupRe
             <Button
               variant="outline"
               size="sm"
-              onClick={() => getElectronAPI().openDataFolder()}
+              onClick={() => getDesktopAPI().openDataFolder()}
             >
               <FolderOpen className="h-4 w-4" />
               เปิดโฟลเดอร์ข้อมูล

@@ -85,7 +85,7 @@ export function DraggableEntryCard({
           ? 'โหมดคัดลอก: ลากไปวางอีกช่องเพื่อทำสำเนา'
           : `${entry.subjectName}${entry.teacherName ? ` • ${entry.teacherName}` : ''}${entry.classroomName ? ` (${entry.classroomName})` : ''} — คลิกเพื่อแก้ไข หรือลากเพื่อย้าย`
       }
-      className={`group/card relative flex h-full min-h-[72px] cursor-grab items-stretch gap-2 overflow-hidden rounded-[12px] border px-2.5 py-2 text-left transition-[opacity,box-shadow] duration-150 select-none active:cursor-grabbing ${
+      className={`lesson-card group/card relative flex h-full min-h-[72px] cursor-grab items-stretch gap-2 overflow-hidden rounded-[12px] border px-2.5 py-2 text-left transition-[opacity,box-shadow] duration-150 select-none active:cursor-grabbing ${
         isDragging
           ? 'opacity-30 shadow-none'
           : 'hover:-translate-y-[1px] hover:shadow-md'
@@ -98,7 +98,7 @@ export function DraggableEntryCard({
       />
 
       {/* Minimal Floating Top-Right Actions (only visible on hover, or when locked/conflict) */}
-      <div className="no-print absolute right-1.5 top-1.5 z-10 flex items-center gap-0.5">
+      <div className="lesson-tools no-print absolute right-1.5 top-1.5 z-10 flex items-center gap-0.5">
         {isConflictEntry ? (
           <span
             className="inline-flex h-5 w-5 items-center justify-center rounded-full text-white shadow-xs"
@@ -121,7 +121,7 @@ export function DraggableEntryCard({
               className={`flex items-center gap-0.5 rounded-full border p-0.5 shadow-sm backdrop-blur-md transition-opacity duration-150 ${
                 entry.isLocked
                   ? 'opacity-100'
-                  : 'opacity-0 group-hover/card:opacity-100'
+                  : 'pointer-events-none opacity-0 group-hover/card:pointer-events-auto group-hover/card:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100'
               }`}
               style={{
                 background: 'var(--ios-glass)',
@@ -199,7 +199,7 @@ export function DraggableEntryCard({
                   className="shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
                   style={{
                     background: `color-mix(in srgb, ${accentColor} 18%, var(--ios-surface))`,
-                    color: accentColor,
+                    color: `color-mix(in srgb, ${accentColor} 55%, var(--ios-label))`,
                   }}
                 >
                   {roomLabel}
@@ -214,7 +214,7 @@ export function DraggableEntryCard({
                 className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-bold"
                 style={{
                   background: `color-mix(in srgb, ${accentColor} 18%, var(--ios-surface))`,
-                  color: accentColor,
+                  color: `color-mix(in srgb, ${accentColor} 55%, var(--ios-label))`,
                 }}
               >
                 <GraduationCap className="h-3 w-3 shrink-0" />
@@ -238,7 +238,7 @@ export function DraggableEntryCard({
                 className="shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold"
                 style={{
                   background: `color-mix(in srgb, ${accentColor} 18%, var(--ios-surface))`,
-                  color: accentColor,
+                  color: `color-mix(in srgb, ${accentColor} 55%, var(--ios-label))`,
                 }}
               >
                 {entry.classroomName}
@@ -325,8 +325,8 @@ export function DroppableGridCell({
         {!hasEntries && !isDraggingAny && (
           <button
             type="button"
-            onClick={onAddClick}
-            className="no-print group/add flex h-full min-h-[72px] w-full flex-col items-center justify-center rounded-[12px] border border-dashed border-transparent transition-all hover:border-[#007AFF]/50 hover:bg-[#007AFF]/[0.07]"
+            aria-label="เพิ่มคาบ" onClick={onAddClick}
+            className="empty-lesson no-print group/add flex h-full min-h-[72px] w-full flex-col items-center justify-center rounded-[12px] border border-dashed border-transparent transition-all hover:border-[#007AFF]/50 hover:bg-[#007AFF]/[0.07]"
             style={{ color: 'var(--ios-blue)' }}
           >
             <Plus className="h-4 w-4 opacity-0 transition-all duration-150 group-hover/add:scale-110 group-hover/add:opacity-100" />
@@ -381,7 +381,7 @@ export function TrashDropZone({ visible }: { visible: boolean }) {
   return (
     <div
       ref={setNodeRef}
-      className={`no-print flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-3 text-sm font-semibold transition-all ${
+      className={`planner-trash no-print flex items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-3 text-sm font-semibold transition-all ${
         isOver ? 'scale-[1.01] shadow-md' : ''
       }`}
       style={{

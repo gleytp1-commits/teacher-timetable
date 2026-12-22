@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog } from '@/components/ui/dialog';
-import { getElectronAPI, unwrap } from '@/lib/api';
+import { getDesktopAPI, unwrap } from '@/lib/api';
 import { THAI_DAYS, type AppSettings, type FactoryResetMode } from '@/types/timetable';
 
 interface SettingsModuleProps {
@@ -60,7 +60,7 @@ export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModule
     e.preventDefault();
     setSaving(true);
     try {
-      await unwrap(getElectronAPI().updateSettings(form));
+      await unwrap(getDesktopAPI().updateSettings(form));
       onNotify('บันทึกการตั้งค่าเรียบร้อยแล้ว', 'success');
       await onRefresh();
     } catch (err) {
@@ -75,7 +75,7 @@ export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModule
     setResetting(true);
     try {
       const res = await unwrap(
-        getElectronAPI().performFactoryReset({
+        getDesktopAPI().performFactoryReset({
           mode: resetDialogMode,
           backupBeforeReset,
         })
@@ -97,7 +97,7 @@ export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModule
 
   return (
     <div className="space-y-4">
-    <form onSubmit={handleSave} className="space-y-4">
+    <form data-layout="profile" onSubmit={handleSave} className="space-y-4">
       <Card>
         <CardHeader>
           <CardTitle>ข้อมูลสถานศึกษา</CardTitle>
@@ -197,7 +197,7 @@ export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModule
               const checked = form.workingDays.includes(day.id);
               return (
                 <button
-                  key={day.id}
+                  key={day.id} aria-pressed={checked}
                   type="button"
                   onClick={() => toggleWorkingDay(day.id)}
                   className={`rounded-lg border px-4 py-2 text-sm font-medium transition ${
@@ -223,6 +223,7 @@ export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModule
     </form>
 
     {/* FACTORY RESET SECTION (3 MODES) */}
+    <details className="reset-panel"><summary>ขั้นสูง · รีเซ็ตข้อมูลและการตั้งค่า</summary>
     <Card className="border-rose-200/80">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-rose-900">
@@ -313,6 +314,7 @@ export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModule
         </div>
       </CardContent>
     </Card>
+    </details>
 
     {/* Confirmation Dialog before Reset */}
     <Dialog

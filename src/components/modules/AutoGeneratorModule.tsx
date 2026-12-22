@@ -28,7 +28,7 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { Dialog } from '@/components/ui/dialog';
-import { getElectronAPI, unwrap } from '@/lib/api';
+import { getDesktopAPI, unwrap } from '@/lib/api';
 import {
   THAI_DAYS,
   type AcademicYear,
@@ -140,8 +140,8 @@ export function AutoGeneratorModule({
   }, [classrooms, teachers, previewClassroomId, previewTeacherId]);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.electronAPI?.onSchedulerProgress) return;
-    return window.electronAPI.onSchedulerProgress((ev) => {
+    if (typeof window === 'undefined' || !window.desktopAPI?.onSchedulerProgress) return;
+    return window.desktopAPI.onSchedulerProgress((ev) => {
       setProgress(ev);
     });
   }, []);
@@ -190,7 +190,7 @@ export function AutoGeneratorModule({
 
     try {
       const res = await unwrap(
-        getElectronAPI().generateTimetable({
+        getDesktopAPI().generateTimetable({
           academicYearId: activeYear.id,
           semesterId: activeSemester.id,
           mode,
@@ -218,7 +218,7 @@ export function AutoGeneratorModule({
 
   async function handleStop() {
     try {
-      await unwrap(getElectronAPI().stopTimetableGeneration());
+      await unwrap(getDesktopAPI().stopTimetableGeneration());
     } catch {
       // ignore
     }
@@ -235,7 +235,7 @@ export function AutoGeneratorModule({
     setSaving(true);
     try {
       const saved = await unwrap(
-        getElectronAPI().applyGeneratedTimetable({
+        getDesktopAPI().applyGeneratedTimetable({
           academicYearId: activeYear.id,
           semesterId: activeSemester.id,
           entries: selectedSolution.entries.map((e) => ({
@@ -274,7 +274,7 @@ export function AutoGeneratorModule({
     }
     try {
       const res = await unwrap(
-        getElectronAPI().importAssignmentsFromTimetable(activeYear.id, activeSemester.id)
+        getDesktopAPI().importAssignmentsFromTimetable(activeYear.id, activeSemester.id)
       );
       await onRefresh();
       onNotify(`นำเข้าข้อมูลมอบหมายการสอนเรียบร้อยแล้ว (${res.imported} รายการ)`, 'success');
@@ -303,7 +303,7 @@ export function AutoGeneratorModule({
     if (!activeYear || !activeSemester) return;
     try {
       await unwrap(
-        getElectronAPI().createTeachingAssignment({
+        getDesktopAPI().createTeachingAssignment({
           academicYearId: activeYear.id,
           semesterId: activeSemester.id,
           teacherId: Number(assignForm.teacherId),
@@ -324,7 +324,7 @@ export function AutoGeneratorModule({
 
   async function handleDeleteAssignment(id: number) {
     try {
-      await unwrap(getElectronAPI().deleteTeachingAssignment(id));
+      await unwrap(getDesktopAPI().deleteTeachingAssignment(id));
       await onRefresh();
       onNotify('ลบรายการมอบหมายการสอนแล้ว', 'success');
     } catch (err) {
@@ -366,21 +366,21 @@ export function AutoGeneratorModule({
     <div className="space-y-4">
       {/* Control Header */}
       <Card>
-        <CardHeader className="pb-3">
+        <CardHeader className="generator-head pb-3">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <CardTitle className="flex items-center gap-2 text-lg">
                 <Cpu className="h-5 w-5 text-blue-600" />
-                ระบบจัดตารางเรียนอัตโนมัติ (OR-Tools CP-SAT)
+                สร้างตารางเรียน
               </CardTitle>
               <CardDescription className="mt-1">
-                ทำงานแบบ Offline 100% บนเครื่องผู้ใช้ ไม่ใช้ AI API • ตรวจสอบ Hard Constraints ครบทั้ง 9 ข้อ และรองรับการล็อกคาบ
+                คำนวณบนเครื่องด้วย OR-Tools และคงคาบที่ล็อกไว้
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button onClick={() => runGeneration('generate')} disabled={generating} className="bg-blue-600 hover:bg-blue-700">
                 <Wand2 className="h-4 w-4" />
-                Generate Timetable
+                สร้างตาราง
               </Button>
               <Button
                 variant="secondary"
@@ -389,16 +389,16 @@ export function AutoGeneratorModule({
                 title="ใช้เวลาคำนวณมากขึ้นเพื่อให้คะแนน Soft Constraints ดีที่สุด"
               >
                 <Sparkles className="h-4 w-4 text-amber-600" />
-                Optimize Timetable
+                ปรับตารางให้เหมาะสม
               </Button>
               <Button variant="outline" onClick={() => runGeneration('regenerate')} disabled={generating}>
                 <RotateCcw className="h-4 w-4" />
-                Regenerate
+                สร้างใหม่
               </Button>
               {generating && (
                 <Button variant="destructive" onClick={handleStop}>
                   <Square className="h-4 w-4" />
-                  Stop Generation
+                  หยุดคำนวณ
                 </Button>
               )}
             </div>
@@ -416,7 +416,7 @@ export function AutoGeneratorModule({
           </div>
 
           {/* Summary KPI Row */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="generator-stats grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div className="rounded-xl border bg-white p-3">
               <p className="text-xs text-muted-foreground">จำนวนห้องเรียนที่จัดแล้ว</p>
               <p className="mt-1 text-2xl font-bold text-slate-900">
@@ -796,7 +796,7 @@ export function AutoGeneratorModule({
                 <h3 className="text-base font-semibold text-slate-800">พร้อมจัดตารางเรียนทั้งโรงเรียนอัตโนมัติ</h3>
                 <p className="mx-auto mt-1 max-w-lg text-sm text-muted-foreground">
                   ขณะนี้มีรายการมอบหมายการสอน <strong>{assignments.length} รายการ</strong> (รวม{' '}
-                  <strong>{totalAssignedPeriods} คาบ</strong>) กดปุ่ม <strong>Generate Timetable</strong> ด้านบนเพื่อให้
+                  <strong>{totalAssignedPeriods} คาบ</strong>) กดปุ่ม <strong>สร้างตาราง</strong> ด้านบนเพื่อให้
                   Google OR-Tools CP-SAT คำนวณตารางเรียน 3 รูปแบบให้คุณตรวจสอบก่อนบันทึก
                 </p>
               </CardContent>
@@ -810,7 +810,7 @@ export function AutoGeneratorModule({
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle>รายการมอบหมายการสอน (Teaching Assignments)</CardTitle>
+              <CardTitle>งานสอนที่มอบหมาย</CardTitle>
               <CardDescription>
                 กำหนดว่าครูท่านใดสอนวิชาใด ให้ห้องเรียนใด และกี่คาบต่อสัปดาห์ (ข้อมูลจริงจาก SQLite)
               </CardDescription>
@@ -882,7 +882,7 @@ export function AutoGeneratorModule({
       {subTab === 'weights' && (
         <Card>
           <CardHeader>
-            <CardTitle>ตั้งค่าน้ำหนัก Soft Constraints &amp; ตัวเลือกการคำนวณ</CardTitle>
+            <CardTitle>น้ำหนักเงื่อนไขและการคำนวณ</CardTitle>
             <CardDescription>
               ปรับลำดับความสำคัญของเงื่อนไขเสริม (Weighted Optimization) สำหรับ Google OR-Tools CP-SAT
             </CardDescription>

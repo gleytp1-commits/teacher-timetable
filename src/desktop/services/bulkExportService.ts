@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import { writeFile } from '@tauri-apps/plugin-fs';
+import { join } from '@tauri-apps/api/path';
 import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import JSZip from 'jszip';
@@ -42,18 +42,10 @@ const DAY_COLORS: Record<number, string> = {
   7: '#ef4444',
 };
 
-function resolveFontFile(fileName: string): string {
-  const candidates = [
-    path.join(process.resourcesPath || '', 'fonts', fileName),
-    path.join(__dirname, '..', 'build', 'fonts', fileName),
-    path.join(__dirname, '..', '..', 'build', 'fonts', fileName),
-    path.join(process.cwd(), 'build', 'fonts', fileName),
-    path.join(process.cwd(), 'public', 'fonts', fileName),
-  ];
-  for (const p of candidates) {
-    if (p && fs.existsSync(p)) return p;
-  }
-  throw new Error(`ไม่พบไฟล์ฟอนต์ภาษาไทย (${fileName}) สำหรับฝังใน PDF`);
+async function fontBytes(fileName: string) {
+  const res=await fetch('/fonts/' + encodeURIComponent(fileName));
+  if(!res.ok) throw new Error('ไม่พบฟอนต์ ' + fileName);
+  return new Uint8Array(await res.arrayBuffer());
 }
 
 function hexToRgbTuple(hex: string): { r: number; g: number; b: number } {
@@ -183,8 +175,8 @@ export async function exportBulkTeachersPdf(
   pdfDoc.registerFontkit(fontkit);
 
   const fontPrefix = options.fontFamily === 'Kanit' ? 'Kanit' : 'Sarabun';
-  const regularBytes = fs.readFileSync(resolveFontFile(`${fontPrefix}-Regular.ttf`));
-  const boldBytes = fs.readFileSync(resolveFontFile(`${fontPrefix}-Bold.ttf`));
+  const regularBytes = await fontBytes(`${fontPrefix}-Regular.ttf`);
+  const boldBytes = await fontBytes(`${fontPrefix}-Bold.ttf`);
   const fontRegular = await pdfDoc.embedFont(regularBytes, { subset: true });
   const fontBold = await pdfDoc.embedFont(boldBytes, { subset: true });
 
@@ -194,7 +186,7 @@ export async function exportBulkTeachersPdf(
     try {
       const commaIdx = settings.schoolLogo.indexOf(',');
       const b64 = settings.schoolLogo.slice(commaIdx + 1);
-      const buf = Buffer.from(b64, 'base64');
+      const buf = Uint8Array.from(atob(b64), c=>c.charCodeAt(0));
       if (settings.schoolLogo.includes('image/png')) {
         logoImage = await pdfDoc.embedPng(buf);
       } else if (settings.schoolLogo.includes('image/jpeg') || settings.schoolLogo.includes('image/jpg')) {
@@ -619,8 +611,7 @@ export async function exportBulkTeachersPdf(
   });
 
   const pdfBytes = await pdfDoc.save();
-  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-  fs.writeFileSync(outputPath, pdfBytes);
+  await writeFile(outputPath, pdfBytes);
 
   onProgress?.({
     current: selectedTeachers.length,
@@ -639,14 +630,13 @@ export async function exportBulkTeachersPdf(
 // ==================== MEMORY-SAFE PNG & ZIP SESSION ====================
 let activeZip: { zip: JSZip; targetPath: string; count: number } | null = null;
 
-export function saveSingleTeacherPng(dirPath: string, fileName: string, base64Data: string): { filePath: string } {
-  fs.mkdirSync(dirPath, { recursive: true });
+export async function saveSingleTeacherPng(dirPath: string, fileName: string, base64Data: string): Promise<{ filePath: string }> {
   const safeName = `${sanitizeFileName(fileName.replace(/\.png$/i, ''))}.png`;
-  const targetPath = path.join(dirPath, safeName);
+  const targetPath = await join(dirPath, safeName);
   const commaIdx = base64Data.indexOf(',');
   const rawB64 = commaIdx >= 0 ? base64Data.slice(commaIdx + 1) : base64Data;
-  const buffer = Buffer.from(rawB64, 'base64');
-  fs.writeFileSync(targetPath, buffer);
+  const buffer = Uint8Array.from(atob(rawB64), c=>c.charCodeAt(0));
+  await writeFile(targetPath, buffer);
   return { filePath: targetPath };
 }
 
@@ -666,7 +656,7 @@ export function addPngToZipSession(fileName: string, base64Data: string): { coun
   const safeName = `${sanitizeFileName(fileName.replace(/\.png$/i, ''))}.png`;
   const commaIdx = base64Data.indexOf(',');
   const rawB64 = commaIdx >= 0 ? base64Data.slice(commaIdx + 1) : base64Data;
-  const buffer = Buffer.from(rawB64, 'base64');
+  const buffer = Uint8Array.from(atob(rawB64), c=>c.charCodeAt(0));
   activeZip.zip.file(safeName, buffer);
   activeZip.count += 1;
   return { count: activeZip.count };
@@ -679,12 +669,11 @@ export async function finishPngZipSession(): Promise<{ filePath: string; fileCou
   const { zip, targetPath, count } = activeZip;
   activeZip = null;
   const zipBuffer = await zip.generateAsync({
-    type: 'nodebuffer',
+    type: 'uint8array',
     compression: 'DEFLATE',
     compressionOptions: { level: 3 },
   });
-  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-  fs.writeFileSync(targetPath, zipBuffer);
+  await writeFile(targetPath, zipBuffer);
   return {
     filePath: targetPath,
     fileCount: count,
@@ -759,14 +748,14 @@ export async function exportBulkClassroomsPdf(
   pdfDoc.registerFontkit(fontkit);
 
   const fontPrefix = options.fontFamily === 'Kanit' ? 'Kanit' : 'Sarabun';
-  const fontRegular = await pdfDoc.embedFont(fs.readFileSync(resolveFontFile(`${fontPrefix}-Regular.ttf`)), { subset: true });
-  const fontBold = await pdfDoc.embedFont(fs.readFileSync(resolveFontFile(`${fontPrefix}-Bold.ttf`)), { subset: true });
+  const fontRegular = await pdfDoc.embedFont(await fontBytes(`${fontPrefix}-Regular.ttf`), { subset: true });
+  const fontBold = await pdfDoc.embedFont(await fontBytes(`${fontPrefix}-Bold.ttf`), { subset: true });
 
   let logoImage: PDFImage | null = null;
   if (settings.schoolLogo && settings.schoolLogo.startsWith('data:image/')) {
     try {
       const b64 = settings.schoolLogo.slice(settings.schoolLogo.indexOf(',') + 1);
-      const buf = Buffer.from(b64, 'base64');
+      const buf = Uint8Array.from(atob(b64), c=>c.charCodeAt(0));
       if (settings.schoolLogo.includes('image/png')) logoImage = await pdfDoc.embedPng(buf);
       else if (settings.schoolLogo.includes('image/jpeg') || settings.schoolLogo.includes('image/jpg')) logoImage = await pdfDoc.embedJpg(buf);
     } catch {
@@ -1017,8 +1006,7 @@ export async function exportBulkClassroomsPdf(
 
   onProgress?.({ current: selectedClassrooms.length, total: selectedClassrooms.length, percent: 96, message: 'กำลังบันทึกไฟล์ PDF ห้องเรียน...' });
   const pdfBytes = await pdfDoc.save();
-  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-  fs.writeFileSync(outputPath, pdfBytes);
+  await writeFile(outputPath, pdfBytes);
   onProgress?.({ current: selectedClassrooms.length, total: selectedClassrooms.length, percent: 100, message: `ส่งออก PDF ห้องเรียนสำเร็จ (${selectedClassrooms.length} หน้า)` });
 
   return { filePath: outputPath, pageCount: selectedClassrooms.length, classroomCount: selectedClassrooms.length };

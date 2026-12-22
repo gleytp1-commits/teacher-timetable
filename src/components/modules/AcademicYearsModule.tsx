@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
-import { getElectronAPI, unwrap } from '@/lib/api';
+import { getDesktopAPI, unwrap } from '@/lib/api';
 import type { AcademicYear, Semester } from '@/types/timetable';
 
 interface AcademicYearsModuleProps {
@@ -78,7 +78,7 @@ export function AcademicYearsModule({
     setCloning(true);
     try {
       const res = await unwrap(
-        getElectronAPI().cloneTermData({
+        getDesktopAPI().cloneTermData({
           sourceAcademicYearId: srcYearId,
           sourceSemesterId: srcSemId,
           targetAcademicYearId: dstYearId,
@@ -104,7 +104,7 @@ export function AcademicYearsModule({
     e.preventDefault();
     setSaving(true);
     try {
-      await unwrap(getElectronAPI().createAcademicYear({ year: newYear, isActive: setAsActive }));
+      await unwrap(getDesktopAPI().createAcademicYear({ year: newYear, isActive: setAsActive }));
       onNotify(`เพิ่มปีการศึกษา ${newYear} พร้อมภาคเรียนที่ 1 และ 2 เรียบร้อยแล้ว`, 'success');
       setDialogOpen(false);
       await onRefresh();
@@ -117,7 +117,7 @@ export function AcademicYearsModule({
 
   async function handleActivateSemester(sem: Semester) {
     try {
-      await unwrap(getElectronAPI().setActiveSemester(sem.id));
+      await unwrap(getDesktopAPI().setActiveSemester(sem.id));
       onNotify(`เปลี่ยนภาคเรียนที่ใช้งานเป็น ${sem.name} เรียบร้อยแล้ว`, 'success');
       await onRefresh();
     } catch (err) {
@@ -132,7 +132,7 @@ export function AcademicYearsModule({
     }
     if (!window.confirm(`ยืนยันการลบปีการศึกษา ${year.year} และตารางสอนทั้งหมดในปีนี้?`)) return;
     try {
-      await unwrap(getElectronAPI().deleteAcademicYear(year.id));
+      await unwrap(getDesktopAPI().deleteAcademicYear(year.id));
       onNotify(`ลบปีการศึกษา ${year.year} เรียบร้อยแล้ว`, 'success');
       await onRefresh();
     } catch (err) {
@@ -145,7 +145,7 @@ export function AcademicYearsModule({
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>จัดการปีการศึกษาและภาคเรียน</CardTitle>
+            <CardTitle>ภาคเรียนของแต่ละปี</CardTitle>
             <CardDescription>เลือกปีการศึกษาและภาคเรียนปัจจุบันเพื่อจัดตารางสอนแยกตามเทอม</CardDescription>
           </div>
           <Button size="sm" onClick={() => setDialogOpen(true)}>
@@ -158,7 +158,7 @@ export function AcademicYearsModule({
             const yearSems = semesters.filter((s) => s.academicYearId === y.id);
             return (
               <div
-                key={y.id}
+                key={y.id} data-year={y.isActive}
                 className={`rounded-xl border p-4 ${
                   y.isActive ? 'border-blue-300 bg-blue-50/40' : 'bg-white'
                 }`}

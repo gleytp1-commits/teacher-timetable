@@ -1,6 +1,0 @@
-{
-  "version": "1.2.0",
-  "files": {
-    "resources/app.asar": "REPLACE_WITH_SHA256_OF_APP_ASAR"
-  }
-}

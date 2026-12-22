@@ -27,6 +27,7 @@ export function WorkloadReportModule({
   onExportPdf,
   onPrint,
 }: WorkloadReportModuleProps) {
+  const [onlyOver, setOnlyOver] = React.useState(false);
   const totalScheduled = workload.reduce((acc, w) => acc + w.totalPeriods, 0);
   const avgPeriods = workload.length ? (totalScheduled / workload.length).toFixed(1) : '0.0';
   const overloadedCount = workload.filter((w) => w.isOverloaded).length;
@@ -35,7 +36,7 @@ export function WorkloadReportModule({
     <div className="space-y-4">
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold">รายงานภาระงานสอนครู</h2>
+          <label className="report-choice"><input type="checkbox" checked={onlyOver} onChange={e=>setOnlyOver(e.target.checked)}/> แสดงเฉพาะครูที่เกินเกณฑ์ ({overloadedCount})</label>
           <p className="text-xs text-muted-foreground">
             {activeSemester?.name} ปีการศึกษา {activeYear?.year} • รวม {totalScheduled} คาบสอน (เฉลี่ย {avgPeriods} คาบ/คน)
           </p>
@@ -57,7 +58,7 @@ export function WorkloadReportModule({
       </div>
 
       {/* Summary strip */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="report-stats grid gap-4 sm:grid-cols-3">
         <Card>
           <CardContent className="p-4">
             <p className="text-xs text-muted-foreground">จำนวนคาบสอนรวมทั้งโรงเรียน</p>
@@ -106,8 +107,9 @@ export function WorkloadReportModule({
                 </tr>
               </thead>
               <tbody className="divide-y">
+                {onlyOver && !overloadedCount && <tr className="no-print"><td colSpan={10} className="p-6 text-center">ไม่มีครูเกินเกณฑ์</td></tr>}
                 {workload.map((w) => (
-                  <tr key={w.teacherId} className="hover:bg-slate-50/70">
+                  <tr data-skip={onlyOver && !w.isOverloaded} key={w.teacherId} className="hover:bg-slate-50/70">
                     <td className="px-3 py-3 font-mono text-xs font-semibold">{w.teacherCode}</td>
                     <td className="px-3 py-3 font-medium">{w.teacherName}</td>
                     <td className="px-3 py-3 text-xs text-slate-600">{w.department}</td>

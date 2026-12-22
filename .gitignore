@@ -16,3 +16,8 @@ build/solver/
 solver/build/
 solver/dist/
 solver/*.spec
+
+.toolchain/
+src-tauri/target/
+src-tauri/gen/
+public/sql-wasm.wasm

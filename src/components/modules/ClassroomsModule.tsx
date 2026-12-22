@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Dialog } from '@/components/ui/dialog';
-import { getElectronAPI, unwrap } from '@/lib/api';
+import { getDesktopAPI, unwrap } from '@/lib/api';
 import type { Classroom, Teacher } from '@/types/timetable';
 
 interface ClassroomsModuleProps {
@@ -40,6 +40,8 @@ const emptyForm = {
 };
 
 export function ClassroomsModule({ classrooms, teachers, onRefresh, onNotify }: ClassroomsModuleProps) {
+  const [category, setCategory] = useState('');
+  const categories = Array.from(new Set(classrooms.map(row => row.gradeLevel).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'th'));
   const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [batchDialogOpen, setBatchDialogOpen] = useState(false);
@@ -55,11 +57,12 @@ export function ClassroomsModule({ classrooms, teachers, onRefresh, onNotify }: 
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return classrooms;
-    return classrooms.filter(
+    const subset = classrooms.filter(c => !category || c.gradeLevel === category);
+    if (!q) return subset;
+    return subset.filter(
       (c) => c.name.toLowerCase().includes(q) || c.gradeLevel.toLowerCase().includes(q)
     );
-  }, [classrooms, search]);
+  }, [classrooms, search, category]);
 
   function openCreate() {
     setEditing(null);
@@ -91,7 +94,7 @@ export function ClassroomsModule({ classrooms, teachers, onRefresh, onNotify }: 
         gradeLevel: form.gradeLevel.trim() || 'มัธยมศึกษาปีที่ 1',
         homeroomTeacherId: form.homeroomTeacherId ? Number(form.homeroomTeacherId) : null,
       };
-      const api = getElectronAPI();
+      const api = getDesktopAPI();
       if (editing) {
         await unwrap(api.updateClassroom(editing.id, payload));
         onNotify('แก้ไขข้อมูลห้องเรียนเรียบร้อยแล้ว', 'success');
@@ -116,7 +119,7 @@ export function ClassroomsModule({ classrooms, teachers, onRefresh, onNotify }: 
 
     setSaving(true);
     try {
-      const api = getElectronAPI();
+      const api = getDesktopAPI();
       let created = 0;
       let skipped = 0;
       for (let num = start; num <= end; num++) {
@@ -150,7 +153,7 @@ export function ClassroomsModule({ classrooms, teachers, onRefresh, onNotify }: 
   async function handleDelete(c: Classroom) {
     if (!window.confirm(`ยืนยันการลบห้องเรียน ${c.name}?`)) return;
     try {
-      await unwrap(getElectronAPI().deleteClassroom(c.id));
+      await unwrap(getDesktopAPI().deleteClassroom(c.id));
       onNotify('ลบห้องเรียนเรียบร้อยแล้ว', 'success');
       await onRefresh();
     } catch (err) {
@@ -169,8 +172,8 @@ export function ClassroomsModule({ classrooms, teachers, onRefresh, onNotify }: 
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle>จัดการห้องเรียน ({classrooms.length} ห้อง)</CardTitle>
-            <CardDescription>เพิ่ม แก้ไข หรือสร้างห้องเรียนหลายห้องพร้อมกันสำหรับจัดตารางสอน</CardDescription>
+            <CardTitle>ห้องเรียนทั้งหมด</CardTitle>
+
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-52">
@@ -193,48 +196,26 @@ export function ClassroomsModule({ classrooms, teachers, onRefresh, onNotify }: 
           </div>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b bg-[#F2F2F7]/70 text-left text-xs font-semibold text-[#6E6E73]">
-                  <th className="px-3 py-2.5">ชื่อห้องเรียน</th>
-                  <th className="px-3 py-2.5">ระดับชั้น</th>
-                  <th className="px-3 py-2.5">ครูประจำชั้น</th>
-                  <th className="px-3 py-2.5 text-right">จัดการ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {filtered.map((c) => (
-                  <tr key={c.id} className="hover:bg-[#F2F2F7]/50">
-                    <td className="px-3 py-2.5 font-semibold text-[#007AFF]">{c.name}</td>
-                    <td className="px-3 py-2.5">{c.gradeLevel}</td>
-                    <td className="px-3 py-2.5">{getTeacherName(c.homeroomTeacherId)}</td>
-                    <td className="px-3 py-2.5 text-right">
-                      <div className="inline-flex gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => openEdit(c)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => handleDelete(c)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {filtered.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="py-8 text-center text-muted-foreground">
-                      ไม่พบข้อมูลห้องเรียน
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+          <div className="directory-filters">
+            <select aria-label="กรองตามระดับชั้น" value={category} onChange={e=>setCategory(e.target.value)}>
+              <option value="">ทุกระดับชั้น</option>
+              {categories.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <span aria-live="polite">แสดง {filtered.length} จาก {classrooms.length} รายการ</span>
+            {(search || category) && <button onClick={() => {setCategory('');setSearch('');}}>ล้างตัวกรอง</button>}
+          </div>
+          <div className="room-directory">
+            {filtered.map(c => (
+              <article key={c.id}>
+                <small>{c.gradeLevel}</small><h3>{c.name}</h3>
+                <span>ครูประจำชั้น</span><p>{getTeacherName(c.homeroomTeacherId)}</p>
+                <footer>
+                  <Button variant="outline" size="sm" onClick={() => openEdit(c)}><Pencil size={14}/>แก้ไข</Button>
+                  <Button variant="ghost" size="icon" title={'ลบห้อง '+c.name} className="text-destructive" onClick={() => handleDelete(c)}><Trash2 size={16}/></Button>
+                </footer>
+              </article>
+            ))}
+            {!filtered.length && <p className="p-6">ไม่พบข้อมูลห้องเรียน</p>}
           </div>
         </CardContent>
       </Card>

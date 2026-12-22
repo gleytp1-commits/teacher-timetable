@@ -1,6 +1,4 @@
-import { spawn, type ChildProcess } from 'child_process';
-import fs from 'fs';
-import path from 'path';
+import { invoke } from '@tauri-apps/api/core';
 import { and, eq } from 'drizzle-orm';
 import { getDb, getRawSqlite, persistDatabase } from '../db/database';
 import { timetableEntries } from '../db/schema';
@@ -112,59 +110,8 @@ export interface GenerateTimetableResult {
   diagnostics: ImpossibleScheduleDiagnostics | null;
 }
 
-let activeSolverProcess: ChildProcess | null = null;
-let stopRequested = false;
-
-function resolveSolverExecutable(): { cmd: string; args: string[]; engineType: 'executable' | 'python' } {
-  const exeCandidates = [
-    path.join(process.resourcesPath || '', 'solver', 'timetable-solver.exe'),
-    path.join(__dirname, '..', 'build', 'solver', 'timetable-solver.exe'),
-    path.join(__dirname, '..', '..', 'build', 'solver', 'timetable-solver.exe'),
-    path.join(process.cwd(), 'build', 'solver', 'timetable-solver.exe'),
-  ];
-
-  for (const candidate of exeCandidates) {
-    if (candidate && fs.existsSync(candidate)) {
-      return { cmd: candidate, args: [], engineType: 'executable' };
-    }
-  }
-
-  // Development fallback if .exe is not built yet
-  const scriptCandidates = [
-    path.join(process.cwd(), 'solver', 'scheduler.py'),
-    path.join(__dirname, '..', 'solver', 'scheduler.py'),
-    path.join(__dirname, '..', '..', 'solver', 'scheduler.py'),
-  ];
-  const scriptPath = scriptCandidates.find((p) => fs.existsSync(p));
-  if (!scriptPath) {
-    throw new Error('ไม่พบ Scheduling Engine (timetable-solver.exe หรือ solver/scheduler.py)');
-  }
-
-  const venvPython = path.join(process.cwd(), '.venv-solver', 'Scripts', 'python.exe');
-  const pythonCmd = fs.existsSync(venvPython) ? venvPython : 'python';
-  return { cmd: pythonCmd, args: [scriptPath], engineType: 'python' };
-}
-
-export function stopTimetableGeneration(): { stopped: boolean } {
-  if (!activeSolverProcess) {
-    return { stopped: false };
-  }
-  stopRequested = true;
-  try {
-    activeSolverProcess.kill('SIGTERM');
-    setTimeout(() => {
-      if (activeSolverProcess && !activeSolverProcess.killed) {
-        try {
-          activeSolverProcess.kill('SIGKILL');
-        } catch {
-          // ignore
-        }
-      }
-    }, 500);
-  } catch {
-    // ignore
-  }
-  return { stopped: true };
+export async function stopTimetableGeneration() {
+  return {stopped: await invoke<boolean>('stop_solver')};
 }
 
 function normGroup(studentGroup: string, classroomName: string): string {
@@ -286,11 +233,7 @@ export async function generateTimetableSolutions(
   req: GenerateTimetableRequest,
   onProgress?: (ev: SolverProgressEvent) => void
 ): Promise<GenerateTimetableResult> {
-  if (activeSolverProcess) {
-    throw new Error('กำลังประมวลผลจัดตารางเรียนอยู่ กรุณารอสักครู่หรือกดหยุดก่อน');
-  }
 
-  stopRequested = false;
   onProgress?.({ percent: 2, stage: 'loading', message: 'กำลังอ่านข้อมูลจากฐานข้อมูล SQLite...' });
 
   const settings = service.getAppSettings();
@@ -377,97 +320,9 @@ export async function generateTimetableSolutions(
     },
   };
 
-  const { cmd, args, engineType } = resolveSolverExecutable();
   const startedAt = Date.now();
-
-  const rawResult = await new Promise<any>((resolve, reject) => {
-    const child = spawn(cmd, args, {
-      stdio: ['pipe', 'pipe', 'pipe'],
-      windowsHide: true,
-      env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' },
-    });
-    activeSolverProcess = child;
-
-    let stdoutBuf = '';
-    let stderrLineBuf = '';
-    let rawStderr = '';
-
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
-
-    child.stdout.on('data', (chunk: string) => {
-      stdoutBuf += chunk;
-    });
-
-    child.stderr.on('data', (chunk: string) => {
-      rawStderr += chunk;
-      stderrLineBuf += chunk;
-      const lines = stderrLineBuf.split(/\r?\n/);
-      stderrLineBuf = lines.pop() || '';
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed) continue;
-        try {
-          const msg = JSON.parse(trimmed);
-          if (msg.type === 'progress') {
-            onProgress?.({
-              percent: Number(msg.percent) || 0,
-              stage: String(msg.stage || 'solving'),
-              message: String(msg.message || ''),
-            });
-          }
-        } catch {
-          // ignore non-JSON stderr lines
-        }
-      }
-    });
-
-    child.on('error', (err) => {
-      activeSolverProcess = null;
-      reject(new Error(`ไม่สามารถเรียกใช้งาน Scheduling Engine ได้: ${err.message}`));
-    });
-
-    child.on('close', (code) => {
-      activeSolverProcess = null;
-      if (stopRequested) {
-        resolve({
-          status: 'stopped',
-          message: 'หยุดการคำนวณตารางเรียนแล้วตามคำสั่งผู้ใช้',
-          elapsedMs: Date.now() - startedAt,
-          stats: {
-            totalClassrooms: classroomsList.length,
-            totalTeachers: teachersList.length,
-            totalAssignments: assignmentsList.length,
-            totalRequiredPeriods: assignmentsList.reduce((acc, a) => acc + a.periodsPerWeek, 0),
-            lockedPeriods: lockedEntries.length,
-            teachingSlotsPerWeek:
-              settings.workingDays.length * timeSlotsList.filter((s) => !s.isBreak && !s.isActivity).length,
-          },
-          solutions: [],
-          diagnostics: null,
-        });
-        return;
-      }
-
-      if (!stdoutBuf.trim()) {
-        reject(
-          new Error(
-            `Scheduling Engine หยุดทำงานโดยไม่ส่งผลลัพธ์ (exit code ${code})${rawStderr ? `: ${rawStderr.slice(0, 300)}` : ''}`
-          )
-        );
-        return;
-      }
-
-      try {
-        resolve(JSON.parse(stdoutBuf));
-      } catch (err) {
-        reject(new Error(`ไม่สามารถอ่านผลลัพธ์จาก Scheduling Engine ได้: ${(err as Error).message}`));
-      }
-    });
-
-    child.stdin.write(JSON.stringify(solverInput), 'utf8');
-    child.stdin.end();
-  });
+  const engineType = 'executable';
+  const rawResult = await invoke<any>('solve', {input: solverInput});
 
   const teachersById = new Map(teachersList.map((t) => [t.id, t]));
   const subjectsById = new Map(subjectsList.map((s) => [s.id, s]));

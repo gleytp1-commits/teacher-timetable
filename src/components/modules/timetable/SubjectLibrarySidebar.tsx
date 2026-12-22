@@ -108,7 +108,7 @@ function DraggableLibraryCard({
           ? `${displayTitle} จัดครบ ${required} คาบแล้ว ไม่สามารถลากวางเพิ่มได้`
           : `ลากเพื่อวาง ${displayTitle} (${effectiveSpan} คาบ • เหลือ ${remaining} คาบ)`
       }
-      className={`group relative rounded-xl border p-2.5 transition-all select-none ${
+      className={`library-card group relative rounded-xl border p-2.5 transition-colors select-none ${
         isComplete
           ? 'cursor-not-allowed border-emerald-200 bg-emerald-50/40 opacity-65'
           : isDragging
@@ -142,7 +142,7 @@ function DraggableLibraryCard({
           <div className="mt-2 space-y-1">
             <div className="flex items-center justify-between text-[10.5px] font-medium">
               <span className="text-slate-500">
-                จัดแล้ว <strong className="text-slate-800">{scheduledCount}</strong> / {required} ชม.
+                จัดแล้ว <strong className="text-slate-800">{scheduledCount}</strong> / {required} คาบ
               </span>
               {isComplete ? (
                 <span
@@ -154,7 +154,7 @@ function DraggableLibraryCard({
                   {isOver ? `เกิน ${scheduledCount - required}` : 'ครบแล้ว'}
                 </span>
               ) : (
-                <span className="font-semibold text-blue-600">เหลือ {remaining} ชม.</span>
+                <span className="font-semibold text-blue-600">เหลือ {remaining} คาบ</span>
               )}
             </div>
             <Progress
@@ -316,25 +316,22 @@ export function SubjectLibrarySidebar({
   );
 
   return (
-    <aside className="no-print flex w-72 shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+    <aside className="planner-library no-print flex w-72 shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
       {/* Header */}
-      <div className="border-b border-slate-100 bg-gradient-to-r from-blue-50/70 to-white px-4 py-3.5">
+      <div className="library-heading px-4 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <BookOpen className="h-4 w-4 text-blue-600" />
             <h3 className="text-sm font-bold text-slate-900">
-              {viewMode === 'teacher' ? 'คลังรายวิชาแยกชั้น' : 'คลังรายวิชา'}
+              คลังรายวิชา
             </h3>
           </div>
           <span className="rounded-full bg-blue-100/80 px-2 py-0.5 text-[10px] font-bold text-blue-700">
-            {totalScheduled}/{totalRequired} ชม.
+            {totalScheduled}/{totalRequired} คาบ
           </span>
         </div>
-        <p className="mt-0.5 text-[11px] text-slate-500">
-          {viewMode === 'teacher'
-            ? 'ลากวิชาพร้อมชั้น (เช่น คณิตศาสตร์ ม.1) ลงตารางครู'
-            : 'ลากรายวิชาไปวางลงในช่องตารางได้ทันที'}
-        </p>
+        <Progress className="mt-3 h-1.5" value={totalRequired ? 100 * totalScheduled / totalRequired : 0} />
+        <p className="mt-2 text-xs text-[var(--ios-label-2)]">ลากวิชาไปวางในช่องว่าง</p>
       </div>
 
       {/* Controls: Search, Classroom Filter (Teacher View), Department Filter, Span & Teacher */}
@@ -342,6 +339,7 @@ export function SubjectLibrarySidebar({
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
           <Input
+            type="search" aria-label="ค้นหารายวิชา"
             placeholder={
               viewMode === 'teacher'
                 ? 'ค้นหา เช่น คณิตศาสตร์ ม.1...'
@@ -353,6 +351,10 @@ export function SubjectLibrarySidebar({
           />
         </div>
 
+        <details className="library-filters">
+          <summary className="cursor-pointer text-xs font-semibold text-[var(--ios-blue)]">
+            ตัวกรองวิชา {departmentFilter !== 'ALL' || (viewMode === 'teacher' && classroomFilter !== 'ALL') ? '• ใช้งานอยู่' : ''}
+          </summary>
         {/* Classroom filter when scheduling in Teacher view */}
         {viewMode === 'teacher' && classrooms.length > 0 && (
           <div className="flex items-center gap-1.5">
@@ -388,16 +390,17 @@ export function SubjectLibrarySidebar({
           </Select>
         </div>
 
+        </details>
         {/* Multi-period drag span selector */}
         <div>
           <div className="mb-1 flex items-center gap-1 text-[10.5px] font-semibold text-slate-500">
             <Layers className="h-3 w-3 text-blue-500" />
-            <span>จำนวนคาบต่อเนื่องเมื่อวาง</span>
+            <span>คาบต่อเนื่อง</span>
           </div>
           <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-200/60 p-0.5">
             {[1, 2, 3].map((span) => (
               <button
-                key={span}
+                key={span} aria-pressed={span === dragSpan}
                 type="button"
                 onClick={() => onDragSpanChange(span)}
                 className={`rounded-md py-1 text-[11px] font-semibold transition ${
@@ -453,7 +456,7 @@ export function SubjectLibrarySidebar({
       </div>
 
       {/* Scrollable Draggable Subject List */}
-      <div className="flex-1 space-y-2 overflow-y-auto p-3" style={{ maxHeight: '560px' }}>
+      <div className="library-items flex-1 space-y-2 overflow-y-auto p-3">
         {filteredItems.map((item) => (
           <DraggableLibraryCard
             key={item.key}

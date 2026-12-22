@@ -22,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Dialog } from '@/components/ui/dialog';
-import { getElectronAPI, unwrap } from '@/lib/api';
+import { getDesktopAPI, unwrap } from '@/lib/api';
 import { formatBytes, formatThaiDateTime } from '@/lib/utils';
 import type { AboutProgramInfo, ChangelogEntry, UpdateStatus } from '@/types/timetable';
 
@@ -41,7 +41,7 @@ export function UpdateModule({ status, appVersion, schoolLogo, onNotify }: Updat
 
   const loadMeta = useCallback(async () => {
     try {
-      const api = getElectronAPI();
+      const api = getDesktopAPI();
       const [info, log] = await Promise.all([unwrap(api.getAboutInfo()), unwrap(api.getChangelog())]);
       setAbout(info);
       setChangelog(log);
@@ -63,7 +63,7 @@ export function UpdateModule({ status, appVersion, schoolLogo, onNotify }: Updat
   async function handleCheck() {
     setDismissedUpdateCard(false);
     try {
-      await unwrap(getElectronAPI().checkForUpdates());
+      await unwrap(getDesktopAPI().checkForUpdates());
       await loadMeta();
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'ไม่สามารถตรวจสอบอัปเดตได้', 'error');
@@ -72,7 +72,7 @@ export function UpdateModule({ status, appVersion, schoolLogo, onNotify }: Updat
 
   async function handleDownload() {
     try {
-      await unwrap(getElectronAPI().downloadUpdate());
+      await unwrap(getDesktopAPI().downloadUpdate());
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'ไม่สามารถดาวน์โหลดอัปเดตได้', 'error');
     }
@@ -80,7 +80,7 @@ export function UpdateModule({ status, appVersion, schoolLogo, onNotify }: Updat
 
   async function handlePause() {
     try {
-      await unwrap(getElectronAPI().pauseUpdateDownload());
+      await unwrap(getDesktopAPI().pauseUpdateDownload());
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'ไม่สามารถหยุดชั่วคราวได้', 'error');
     }
@@ -88,7 +88,7 @@ export function UpdateModule({ status, appVersion, schoolLogo, onNotify }: Updat
 
   async function handleResume() {
     try {
-      await unwrap(getElectronAPI().resumeUpdateDownload());
+      await unwrap(getDesktopAPI().resumeUpdateDownload());
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'ไม่สามารถดาวน์โหลดต่อได้', 'error');
     }
@@ -96,7 +96,7 @@ export function UpdateModule({ status, appVersion, schoolLogo, onNotify }: Updat
 
   async function handleInstall() {
     try {
-      await unwrap(getElectronAPI().installUpdateAndRestart());
+      await unwrap(getDesktopAPI().installUpdateAndRestart());
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'ไม่สามารถติดตั้งอัปเดตได้', 'error');
     }
@@ -128,16 +128,16 @@ export function UpdateModule({ status, appVersion, schoolLogo, onNotify }: Updat
   const notes = (offer || ready || busy) && status.releaseNotes;
   const source = status.source === 'custom-server' ? 'เซิร์ฟเวอร์ที่กำหนดเอง' : 'GitHub Releases';
   return (
-    <div className="update-center mx-auto max-w-6xl space-y-5">
-      <section className="update-hero" data-state={state}>
-        <div className="update-emblem" aria-hidden="true">
+    <div className="release-center">
+      <section className="release-status" data-state={state}>
+        <div className="release-icon" aria-hidden="true">
           <div key={state}><Glyph className={isChecking ? 'animate-spin' : ''} strokeWidth={1.8} /></div>
         </div>
         <div className="relative min-w-0 space-y-4">
           <div className="flex items-center gap-2 text-sm font-semibold">
             {schoolLogo && <img alt="" src={schoolLogo} className="h-7 w-7 rounded-lg bg-white object-contain" />}
             {about?.appName || 'Teacher Timetable'}
-            <span className="rounded-full bg-white/15 px-3 py-1 font-mono text-xs">v{currentVer}</span>
+            <span className="release-number">v{currentVer}</span>
           </div>
           <h1 role="status" className="break-words text-[clamp(22px,2.3vw,34px)] font-bold leading-snug">
             {labels[state]}{(offer || ready || busy) && availableVersion && ' v' + availableVersion}
@@ -175,7 +175,7 @@ export function UpdateModule({ status, appVersion, schoolLogo, onNotify }: Updat
           </div>
         </div>
       </section>
-      <div className="update-details grid gap-5">
+      <div className="release-info">
         <Card className="p-5">
           <h2 className="flex items-center gap-2 text-lg"><Sparkles size={19} className="text-[var(--ios-blue)]"/>
             มีอะไรใหม่ใน v{notes ? availableVersion : currentVer}

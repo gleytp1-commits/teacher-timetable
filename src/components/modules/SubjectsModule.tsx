@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog } from '@/components/ui/dialog';
-import { getElectronAPI, unwrap } from '@/lib/api';
+import { getDesktopAPI, unwrap } from '@/lib/api';
 import type { Subject } from '@/types/timetable';
 
 interface SubjectsModuleProps {
@@ -45,6 +45,8 @@ const emptyForm = {
 };
 
 export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModuleProps) {
+  const [category, setCategory] = useState('');
+  const categories = Array.from(new Set(subjects.map(row => row.department).filter(Boolean))).sort((a,b) => a.localeCompare(b, 'th'));
   const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Subject | null>(null);
@@ -52,6 +54,7 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
   const [saving, setSaving] = useState(false);
 
   const filtered = subjects.filter((s) => {
+    if (category && s.department !== category) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -89,7 +92,7 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
     e.preventDefault();
     setSaving(true);
     try {
-      const api = getElectronAPI();
+      const api = getDesktopAPI();
       if (editing) {
         await unwrap(api.updateSubject(editing.id, form));
         onNotify('แก้ไขรายวิชาเรียบร้อยแล้ว', 'success');
@@ -109,7 +112,7 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
   async function handleDelete(s: Subject) {
     if (!window.confirm(`ยืนยันการลบรายวิชา ${s.name}${s.gradeLevel ? ` (${s.gradeLevel})` : ''}?`)) return;
     try {
-      await unwrap(getElectronAPI().deleteSubject(s.id));
+      await unwrap(getDesktopAPI().deleteSubject(s.id));
       onNotify('ลบรายวิชาเรียบร้อยแล้ว', 'success');
       await onRefresh();
     } catch (err) {
@@ -121,7 +124,7 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
     <div className="space-y-4">
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-          <CardTitle>จัดการรายวิชา ({subjects.length} รายวิชา)</CardTitle>
+          <CardTitle>ทะเบียนวิชา</CardTitle>
           <div className="flex items-center gap-2">
             <div className="relative w-64">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -139,6 +142,14 @@ export function SubjectsModule({ subjects, onRefresh, onNotify }: SubjectsModule
           </div>
         </CardHeader>
         <CardContent>
+          <div className="directory-filters">
+            <select aria-label="กรองตามกลุ่มสาระ" value={category} onChange={e=>setCategory(e.target.value)}>
+              <option value="">ทุกกลุ่มสาระ</option>
+              {categories.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <span aria-live="polite">แสดง {filtered.length} จาก {subjects.length} รายการ</span>
+            {(search || category) && <button onClick={() => {setCategory('');setSearch('');}}>ล้างตัวกรอง</button>}
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>

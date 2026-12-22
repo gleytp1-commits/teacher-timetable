@@ -5,7 +5,7 @@ import { FileSpreadsheet, Download, Upload, CheckCircle2, AlertTriangle } from '
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { getElectronAPI, unwrap } from '@/lib/api';
+import { getDesktopAPI, unwrap } from '@/lib/api';
 import type { AcademicYear, ExcelImportSummary, Semester } from '@/types/timetable';
 
 interface ExcelImportModuleProps {
@@ -22,7 +22,7 @@ export function ExcelImportModule({ activeYear, activeSemester, onRefresh, onNot
   async function handleDownloadTemplate() {
     setBusy(true);
     try {
-      const res = await unwrap(getElectronAPI().downloadExcelImportTemplate());
+      const res = await unwrap(getDesktopAPI().downloadExcelImportTemplate());
       onNotify(`ดาวน์โหลดไฟล์ตัวอย่าง Excel สำเร็จ: ${res.filePath}`, 'success');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'ดาวน์โหลดไม่สำเร็จ';
@@ -40,7 +40,7 @@ export function ExcelImportModule({ activeYear, activeSemester, onRefresh, onNot
     setBusy(true);
     try {
       const res = await unwrap(
-        getElectronAPI().importSchoolExcel({
+        getDesktopAPI().importSchoolExcel({
           academicYearId: activeYear.id,
           semesterId: activeSemester.id,
         })
@@ -62,19 +62,18 @@ export function ExcelImportModule({ activeYear, activeSemester, onRefresh, onNot
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
-            นำเข้าข้อมูลจาก Excel ทีเดียวทั้งโรงเรียน (Bulk Import Excel)
+            นำเข้าข้อมูลทั้งโรงเรียน
           </CardTitle>
           <CardDescription>
-            รองรับการนำเข้าข้อมูล ครูผู้สอน, รายวิชา, ห้องเรียน และรายการมอบหมายการสอน จากไฟล์ .xlsx แบบ Offline 100%
+            ใช้ไฟล์ .xlsx ที่มีข้อมูลครู รายวิชา ห้องเรียน และงานสอนที่มอบหมาย
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="import-steps grid grid-cols-1 gap-4 md:grid-cols-2">
             {/* Step 1: Download Template */}
             <div className="rounded-xl border bg-slate-50/70 p-4 space-y-3">
               <div className="flex items-center gap-2">
-                <Badge variant="default">ขั้นตอนที่ 1</Badge>
-                <h3 className="font-bold text-slate-900">ดาวน์โหลดไฟล์ตัวอย่าง (Template)</h3>
+                <h3 className="font-bold text-slate-900">ดาวน์โหลดแบบฟอร์ม</h3>
               </div>
               <p className="text-xs text-muted-foreground">
                 ไฟล์ Excel ประกอบด้วย 4 ชีตพร้อมหัวคอลัมน์และตัวอย่างข้อมูล:
@@ -87,15 +86,14 @@ export function ExcelImportModule({ activeYear, activeSemester, onRefresh, onNot
               </ul>
               <Button variant="outline" onClick={handleDownloadTemplate} disabled={busy} className="w-full">
                 <Download className="h-4 w-4 text-blue-600" />
-                ดาวน์โหลด Excel Template (.xlsx)
+                ดาวน์โหลดแบบฟอร์ม (.xlsx)
               </Button>
             </div>
 
             {/* Step 2: Import File */}
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
               <div className="flex items-center gap-2">
-                <Badge variant="success">ขั้นตอนที่ 2</Badge>
-                <h3 className="font-bold text-emerald-950">เลือกไฟล์ Excel เพื่อนำเข้าข้อมูล</h3>
+                <h3 className="font-bold text-emerald-950">เลือกไฟล์ Excel ที่กรอกแล้ว</h3>
               </div>
               <p className="text-xs text-emerald-900/80">
                 ระบบจะอัปเดตข้อมูลที่มีรหัสซ้ำและเพิ่มรายการใหม่อัตโนมัติภายใน Transaction เดียว

@@ -484,7 +484,7 @@ export interface ExcelImportSummary {
   warnings: string[];
 }
 
-export interface ElectronAPI {
+export interface DesktopAPI {
   // App info & Window Controls
   getAppInfo: () => Promise<IpcResult<{ version: string; dbPath: string; userDataPath: string; platform: string }>>;
   openDataFolder: () => Promise<IpcResult<void>>;
@@ -752,7 +752,7 @@ export interface ElectronAPI {
 
 declare global {
   interface Window {
-    electronAPI?: ElectronAPI;
+    desktopAPI?: DesktopAPI;
   }
 }
 

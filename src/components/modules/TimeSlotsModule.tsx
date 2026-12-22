@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
-import { getElectronAPI, unwrap } from '@/lib/api';
+import { getDesktopAPI, unwrap } from '@/lib/api';
 import type { TimeSlot } from '@/types/timetable';
 
 interface TimeSlotsModuleProps {
@@ -67,7 +67,7 @@ export function TimeSlotsModule({ timeSlots, onRefresh, onNotify }: TimeSlotsMod
     e.preventDefault();
     setSaving(true);
     try {
-      const api = getElectronAPI();
+      const api = getDesktopAPI();
       if (editing) {
         await unwrap(api.updateTimeSlot(editing.id, form));
         onNotify('แก้ไขเวลาเรียนเรียบร้อยแล้ว', 'success');
@@ -87,7 +87,7 @@ export function TimeSlotsModule({ timeSlots, onRefresh, onNotify }: TimeSlotsMod
   async function handleDelete(s: TimeSlot) {
     if (!window.confirm(`ยืนยันการลบ ${s.name} (${s.startTime}-${s.endTime})?`)) return;
     try {
-      await unwrap(getElectronAPI().deleteTimeSlot(s.id));
+      await unwrap(getDesktopAPI().deleteTimeSlot(s.id));
       onNotify('ลบคาบเรียนเรียบร้อยแล้ว', 'success');
       await onRefresh();
     } catch (err) {
@@ -100,7 +100,7 @@ export function TimeSlotsModule({ timeSlots, onRefresh, onNotify }: TimeSlotsMod
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>จัดการเวลาเรียนและคาบเรียน</CardTitle>
+            <CardTitle>ลำดับคาบประจำวัน</CardTitle>
             <CardDescription>กำหนดช่วงเวลาในแต่ละคาบและเวลาพักกลางวันสำหรับแสดงบนหัวตารางสอน</CardDescription>
           </div>
           <Button size="sm" onClick={openCreate}>
@@ -109,6 +109,11 @@ export function TimeSlotsModule({ timeSlots, onRefresh, onNotify }: TimeSlotsMod
           </Button>
         </CardHeader>
         <CardContent>
+          <div className="period-strip">
+            {timeSlots.map(s => <div key={s.id} data-break={s.isBreak}>
+              <strong>{s.name}</strong><span>{s.startTime} – {s.endTime}</span>
+            </div>)}
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>

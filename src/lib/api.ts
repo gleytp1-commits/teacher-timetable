@@ -1,4 +1,4 @@
-import type { ConflictDetail, ElectronAPI, IpcResult } from '@/types/timetable';
+import type { ConflictDetail, DesktopAPI, IpcResult } from '@/types/timetable';
 
 export class ApiError extends Error {
   public readonly conflicts?: ConflictDetail[];
@@ -10,11 +10,11 @@ export class ApiError extends Error {
   }
 }
 
-export function getElectronAPI(): ElectronAPI {
-  if (typeof window === 'undefined' || !window.electronAPI) {
+export function getDesktopAPI(): DesktopAPI {
+  if (typeof window === 'undefined' || !window.desktopAPI) {
     throw new Error('กรุณาเปิดใช้งานโปรแกรมผ่านแอปพลิเคชัน Teacher Timetable Desktop');
   }
-  return window.electronAPI;
+  return window.desktopAPI;
 }
 
 export async function unwrap<T>(promise: Promise<IpcResult<T>>): Promise<T> {

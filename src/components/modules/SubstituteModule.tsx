@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { getElectronAPI, unwrap } from '@/lib/api';
+import { getDesktopAPI, unwrap } from '@/lib/api';
 import {
   THAI_DAYS,
   type AbsentPeriodSlot,
@@ -60,7 +60,7 @@ export function SubstituteModule({ activeYear, activeSemester, teachers, onNotif
     if (!activeYear || !activeSemester) return;
     try {
       const list = await unwrap(
-        getElectronAPI().listSubstitutions({
+        getDesktopAPI().listSubstitutions({
           academicYearId: activeYear.id,
           semesterId: activeSemester.id,
         })
@@ -76,7 +76,7 @@ export function SubstituteModule({ activeYear, activeSemester, teachers, onNotif
     setLoading(true);
     try {
       const res = await unwrap(
-        getElectronAPI().findSubstituteCandidates({
+        getDesktopAPI().findSubstituteCandidates({
           academicYearId: activeYear.id,
           semesterId: activeSemester.id,
           absentTeacherId: Number(absentTeacherId),
@@ -106,7 +106,7 @@ export function SubstituteModule({ activeYear, activeSemester, teachers, onNotif
     if (!activeYear || !activeSemester || !absentTeacherId) return;
     try {
       await unwrap(
-        getElectronAPI().saveSubstitution({
+        getDesktopAPI().saveSubstitution({
           academicYearId: activeYear.id,
           semesterId: activeSemester.id,
           dateIso,
@@ -128,7 +128,7 @@ export function SubstituteModule({ activeYear, activeSemester, teachers, onNotif
 
   async function handleDeleteRecord(id: number) {
     try {
-      await unwrap(getElectronAPI().deleteSubstitution(id));
+      await unwrap(getDesktopAPI().deleteSubstitution(id));
       onNotify('ลบรายการสอนแทนแล้ว', 'success');
       await Promise.all([searchCandidates(), loadRecords()]);
     } catch (err) {
@@ -141,7 +141,7 @@ export function SubstituteModule({ activeYear, activeSemester, teachers, onNotif
     setExporting(true);
     try {
       const res = await unwrap(
-        getElectronAPI().exportSubstitutionNoticePdf({
+        getDesktopAPI().exportSubstitutionNoticePdf({
           academicYearId: activeYear.id,
           semesterId: activeSemester.id,
           dateIso,
@@ -166,10 +166,10 @@ export function SubstituteModule({ activeYear, activeSemester, teachers, onNotif
           <div>
             <CardTitle className="flex items-center gap-2">
               <UserCheck className="h-5 w-5 text-blue-600" />
-              ระบบจัดครูสอนแทน (Substitute Teacher)
+              ค้นหาครูสอนแทน
             </CardTitle>
             <CardDescription>
-              เลือกครูที่ลาและวันที่ → ระบบค้นหาครูที่ว่างในแต่ละคาบ พร้อมเรียงลำดับตามวิชาที่สอนได้ กลุ่มสาระเดียวกัน และภาระสอนน้อย
+              เรียงตามวิชาที่สอนได้ กลุ่มสาระ และภาระงานสอน
             </CardDescription>
           </div>
           <Button
@@ -182,7 +182,7 @@ export function SubstituteModule({ activeYear, activeSemester, teachers, onNotif
           </Button>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+          <div className="substitute-fields grid grid-cols-1 gap-3 md:grid-cols-4">
             <div>
               <Label className="mb-1 block text-xs">ครูที่ลา / ไปราชการ</Label>
               <Select value={absentTeacherId} onChange={(e) => setAbsentTeacherId(e.target.value)}>
@@ -296,7 +296,7 @@ export function SubstituteModule({ activeYear, activeSemester, teachers, onNotif
       {/* Substitution History Table */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">ประวัติการจัดครูสอนแทน ({records.length} รายการ)</CardTitle>
+          <CardTitle className="text-base">ประวัติการสอนแทน ({records.length} รายการ)</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
