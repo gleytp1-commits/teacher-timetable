@@ -33,7 +33,7 @@ import {
   Search,
   Plus,
   ChevronDown,
-  Minus, Square,
+  Minus,
   X,
   Sun,
   Moon,
@@ -157,6 +157,18 @@ export default function DesktopRoot() {
 function TeacherTimetableApp() {
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.code !== 'KeyK' || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      flushSync(() => setSidebarCollapsed(false));
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    }
+    window.addEventListener('keydown', focusSearch);
+    return () => window.removeEventListener('keydown', focusSearch);
+  }, []);
   const [navSearch, setNavSearch] = useState('');
   const [tip, setTip] = useState<{ label: string; y: number } | null>(null);
   const hideTip = () => setTip(null);
@@ -283,7 +295,7 @@ function TeacherTimetableApp() {
       const savedTheme = window.localStorage.getItem('teacher-timetable:theme');
       if (savedTheme === 'light' || savedTheme === 'dark') {
         setThemeMode(savedTheme);
-      }
+      } else if (matchMedia('(prefers-color-scheme: dark)').matches) setThemeMode('dark');
     } catch {
       // ignore storage errors
     }
@@ -485,6 +497,13 @@ function TeacherTimetableApp() {
         transition={reduced || resizing ? { duration: 0 } : { type: 'spring', stiffness: 390, damping: 35 }}
         data-folded={sidebarCollapsed} className="school-nav no-print overflow-hidden flex shrink-0 flex-col border-r border-[var(--ios-border)]"
       >
+        <div className="mac-title titlebar-drag">
+          <div className="traffic" role="group" aria-label="จัดการหน้าต่าง">
+            <button aria-label="ปิดโปรแกรม" title="ปิดโปรแกรม" onClick={() => window.desktopAPI?.windowClose?.()}><X /></button>
+            <button aria-label="ย่อหน้าต่าง" title="ย่อหน้าต่าง" onClick={() => window.desktopAPI?.windowMinimize?.()}><Minus /></button>
+            <button aria-label="ขยายหรือคืนขนาดหน้าต่าง" title="ขยายหรือคืนขนาดหน้าต่าง" onClick={() => window.desktopAPI?.windowToggleMaximize?.()}><Plus /></button>
+          </div>
+        </div>
         <div className="brand titlebar-drag">
           <span className="brand-symbol"><GraduationCap size={24}/></span>
           {!sidebarCollapsed && <strong>Teacher Timetable</strong>}
@@ -495,6 +514,8 @@ function TeacherTimetableApp() {
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--ios-label-3)]" />
               <Input
+                ref={searchRef}
+                aria-keyshortcuts="Control+K Meta+K"
                 placeholder="ค้นหาเมนู"
                 type="search"
                 aria-label="ค้นหาเมนู"
@@ -507,6 +528,7 @@ function TeacherTimetableApp() {
                 onChange={(e) => setNavSearch(e.target.value)}
                 className="h-8 rounded-[10px] pl-8 text-xs"
               />
+              {!navSearch && <kbd className="search-key">Ctrl K</kbd>}
             </div>
           </div>
         )}
@@ -692,7 +714,7 @@ function TeacherTimetableApp() {
                 <img src={settings.schoolLogo} alt="โลโก้โรงเรียน" className="h-full w-full object-contain" />
               </div>
             ) : (
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[#655182] text-white">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[12px] bg-[var(--action)] text-white">
                 <GraduationCap className="h-5 w-5" />
               </div>
             )}
@@ -779,11 +801,7 @@ function TeacherTimetableApp() {
                 มีอัปเดต v{updateStatus.availableVersion}
               </Button>
             )}
-            <div className="window-tools">
-              <button title="ย่อหน้าต่าง" onClick={() => window.desktopAPI?.windowMinimize?.()}><Minus/></button>
-              <button title="ขยายหรือคืนขนาดหน้าต่าง" onClick={() => window.desktopAPI?.windowToggleMaximize?.()}><Square/></button>
-              <button title="ปิดโปรแกรม" onClick={() => window.desktopAPI?.windowClose?.()}><X/></button>
-            </div>
+
           </div>
         </header>
 

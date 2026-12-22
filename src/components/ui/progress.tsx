@@ -10,7 +10,8 @@ export function Progress({ value = 0, className, indicatorClassName, ...props }:
   const clamped = Math.max(0, Math.min(100, value));
   return (
     <div
-      className={cn('relative h-2 w-full overflow-hidden rounded-full bg-[var(--ios-surface-3)]', className)}
+      className={cn('relative h-1.5 w-full overflow-hidden rounded-full bg-[var(--ios-surface-3)]', className)}
+      role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={clamped}
       {...props}
     >
       <div

@@ -174,5 +174,9 @@ async function smokeCheck(api:DesktopAPI){
   for(let i=0;i<100 && !document.querySelector('.workspace-top');i++) await new Promise(resolve=>setTimeout(resolve,100));
   const header=document.querySelector('.workspace-top');
   if(!header || getComputedStyle(header).display!=='flex') throw Error('UI: '+document.body.innerText.slice(0,300));
+  const controls=document.querySelectorAll('.traffic button');
+  if(controls.length!==3 || getComputedStyle(controls[0],'::before').width!=='13px') throw Error('Missing macOS window controls');
+  window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyK',ctrlKey:true}));
+  if(!document.activeElement?.matches('.school-nav input[type=search]')) throw Error('Search shortcut failed');
   await invoke('smoke_result',{success:true,detail:'WebView2, styles, Excel, Thai PDF, solver, CRUD, reload, backup and restore OK'});
 }
