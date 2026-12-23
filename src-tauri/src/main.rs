@@ -12,6 +12,10 @@ fn smoke_mode(state: tauri::State<Smoke>) -> bool {
     state.0.is_some()
 }
 #[tauri::command]
+fn test_updates(state: tauri::State<Smoke>) -> bool {
+    state.0.is_some() && std::env::args().any(|arg| arg == "--test-updates")
+}
+#[tauri::command]
 fn smoke_result(app: tauri::AppHandle, state: tauri::State<Smoke>, success: bool, detail: String) {
     if state.0.is_some() {
         println!("Tauri smoke: {detail}");
@@ -85,6 +89,7 @@ fn main() {
             solve,
             stop_solver,
             smoke_mode,
+            test_updates,
             smoke_result,
         ])
         .run(tauri::generate_context!())

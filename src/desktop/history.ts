@@ -1,5 +1,7 @@
 import type { ChangelogEntry } from '@/types/timetable';
 export const history: ChangelogEntry[] = [
+  { version: '2.0.3', build: 203, release_date: '2026-12-23',
+    changes: ['เพิ่มภาพพื้นหลังการ์ดคาบเรียนสำหรับ 14 วิชา ใช้งานได้ออฟไลน์','ปรับชื่อวิชา ชั้นเรียน และสีการ์ดให้ชัดทั้งโหมดสว่างและมืด'] },
   { version: '2.0.2', build: 202, release_date: '2026-12-23',
     changes: ['เลือกโหมดสว่าง มืด หรือตาม Windows จากแถบเครื่องมือและหน้าตั้งค่า','จำธีมเมื่อเปิดใหม่และปรับสีตามระบบแบบเรียลไทม์'] },
   { version: '2.0.1', build: 201, release_date: '2026-12-22',

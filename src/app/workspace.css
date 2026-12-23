@@ -218,8 +218,6 @@ html.ios-dark {
   .planner-heading p {color:var(--ios-label-2) !important;}
   .planner-heading .lucide-calendar-days {color:var(--ios-blue) !important;}
   .planner-heading h2 ~ span {background:var(--wash) !important;color:var(--ios-blue) !important;}
-  .planner-scroll .lesson-card {border-radius:6px;border-width:0 0 0 3px;}
-  .planner-scroll .lesson-card > div:first-child {display:none;}
   .planner-scroll .empty-lesson:hover {background:var(--wash);border-color:var(--ios-blue);}
   .planner-scroll thead {background:var(--ios-surface);}
   .planner-scroll tr > :first-child {background:var(--ios-surface-2) !important;}
@@ -305,4 +303,65 @@ html.ios-dark {
   @media (prefers-reduced-motion:no-preference) {
     .app-shell,.workspace-top,.school-nav,.ios-card,.ios-sheet {transition:background-color .16s,color .16s,border-color .16s;}
   }
+}
+
+/* Subject illustrations scale with the period column. */
+.lesson-card {
+  --art-main:color-mix(in srgb,var(--lesson) 86%,white);
+  --art-light:color-mix(in srgb,var(--lesson) 47%,white);
+  --art-deep:color-mix(in srgb,var(--lesson) 75%,#003577);
+  --tint:color-mix(in srgb,var(--lesson) 32%,var(--ios-surface));
+  background:linear-gradient(119deg,color-mix(in srgb,var(--lesson) 5%,var(--ios-surface)),var(--tint));
+  color:color-mix(in srgb,var(--lesson) 30%,var(--ios-label));
+  container-type:inline-size;isolation:isolate;
+}
+html.ios-light .lesson-card[data-math=true] {
+  background:linear-gradient(117deg,#f2fff4,#d5fcf1 49%,#abf6f6);
+  color:#004b41;--art-light:#87f7e2;--art-main:#00b39f;--art-deep:#008ebc;
+}
+.lesson-card::before,.lesson-card::after {
+  content:"";position:absolute;z-index:-2;pointer-events:none;
+  width:80%;height:65%;left:29%;bottom:-46%;border-radius:50%;
+  transform:rotate(-12deg);
+  background:linear-gradient(120deg,transparent,var(--art-main));opacity:.28;
+}
+.lesson-card::after {left:54%;bottom:-28%;height:84%;transform:rotate(-26deg);opacity:.35;}
+.lesson-art {
+  position:absolute;pointer-events:none;z-index:-1;
+  width:43%;height:88%;top:6%;right:2%;
+  filter:drop-shadow(0 3px 3px color-mix(in srgb,var(--lesson) 22%,transparent));
+}
+.lesson-content {display:flex;flex-direction:column;justify-content:center;gap:5px;max-width:58%;}
+.lesson-card .lesson-content p {font-size:clamp(13px,8cqi,18px);font-weight:700;line-height:1.32;overflow-wrap:anywhere;}
+.lesson-meta,.lesson-meta > span {display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;}
+.lesson-meta {flex-wrap:wrap;font-size:11px;line-height:1.2;font-weight:500;}
+.lesson-class {font-size:clamp(15px,13cqi,28px);font-weight:700;letter-spacing:-.035em;}
+.lesson-class svg {width:.92em;height:.92em;}
+.lesson-card svg {flex-shrink:0;}
+@media screen {
+  .planner-scroll .lesson-card {padding:7px 6px 7px 10px;border-radius:10px;box-shadow:0 3px 7px color-mix(in srgb,var(--lesson) 14%,transparent);}
+  .planner-scroll .lesson-card:is(:hover,:focus-visible) {box-shadow:0 4px 12px color-mix(in srgb,var(--lesson) 25%,transparent);}
+  .lesson-card .lesson-tools {top:2px;right:3px;}
+  .lesson-card .lesson-tools > div {background:var(--ios-surface) !important;}
+  .lesson-card[data-status] .lesson-art {height:70%;top:auto;bottom:2%;}
+  .planner[data-compact=true] .lesson-content {gap:2px;}
+  .planner[data-compact=true] .lesson-class {font-size:15px;}
+  .planner[data-compact=true] .lesson-content p {font-size:12px;}
+  @container (max-width:145px) {
+    .lesson-content {max-width:71%;}
+    .lesson-art {width:35%;height:75%;top:auto;bottom:3%;right:0;}
+  }
+  @container (max-width:105px) {
+    .lesson-content {max-width:100%;}
+    .lesson-art {opacity:.26;}
+    .lesson-card[data-status] p {padding-right:22px;}
+    .lesson-card:is(:hover,:focus-within) .lesson-tools {top:auto;bottom:2px;}
+    .lesson-card:is(:hover,:focus-within) .lesson-meta {padding-right:42px;}
+    .lesson-card .lesson-content p {font-size:12px;}
+  }
+}
+@media print {
+  .lesson-art,.lesson-card::before,.lesson-card::after {display:none;}
+  .lesson-card .lesson-content {max-width:100%;color:#161616;}
+  .lesson-class {font-size:13px;}
 }

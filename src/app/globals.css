@@ -496,11 +496,9 @@ html.ios-dark ::-webkit-scrollbar-thumb:hover {
   .planner-scroll tbody td {border-bottom:1px solid var(--ios-border);padding:4px;}
   .planner-scroll tbody tr[data-today=true] > td:first-child {background:hsl(var(--accent)) !important;}
   .planner-scroll [data-today=true] .day-name {color:var(--ios-blue);}
-  .planner-scroll .lesson-card {padding:8px;gap:6px;border-radius:10px;}
   .planner-scroll .empty-lesson > svg {opacity:.24;}
   .planner-scroll .empty-lesson:hover > svg,.planner-scroll .empty-lesson:focus-visible > * {opacity:1;}
   .planner-scroll .empty-lesson > span {position:absolute;margin-top:34px;}
-  .planner-scroll .lesson-card p {font-size:13px;line-height:1.35;}
   .planner[data-compact=true] .planner-scroll td {height:62px;padding-block:2px;}
   .planner[data-compact=true] .planner-scroll td > div > :is(.lesson-card,.empty-lesson,div.border-dashed) {min-height:54px;padding-block:4px;}
   .planner[data-compact=true] .lesson-card p {display:block;white-space:nowrap;text-overflow:ellipsis;}
@@ -537,7 +535,5 @@ html.ios-dark ::-webkit-scrollbar-thumb:hover {
   .lesson-tools .opacity-0:not(:focus-within) button {pointer-events:none;}
   .lesson-card:hover .lesson-tools .opacity-0 button {pointer-events:auto;}
   .planner-scroll .empty-lesson {position:relative;}
-  .planner-scroll .lesson-card > div:last-child {overflow:hidden;}
-  .planner-scroll .lesson-card > div:last-child > div > span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .planner-scroll tbody td:has(.lucide-coffee) {overflow-wrap:anywhere;}
 }

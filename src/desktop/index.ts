@@ -185,6 +185,10 @@ async function smokeCheck(api:DesktopAPI){
     if(option.getAttribute('aria-pressed')!=='true' || getComputedStyle(root).colorScheme!==(dark?'dark':'light') ||
        getComputedStyle(root).getPropertyValue('--ios-bg').trim().toLowerCase()!==(dark?'#1c1c1e':'#f5f5f7')) throw Error('Theme switch failed: '+choice);
   }
+  if(await invoke<boolean>('test_updates')){
+    const status=await unwrap(api.checkForUpdates());
+    if(status.state!=='not-available' && status.state!=='available') throw Error('Updater: '+status.message);
+  }
   const controls=document.querySelectorAll('.traffic button');
   if(controls.length!==3 || getComputedStyle(controls[0],'::before').width!=='13px') throw Error('Missing macOS window controls');
   window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyK',ctrlKey:true}));

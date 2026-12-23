@@ -6,7 +6,6 @@ import { CSS } from '@dnd-kit/utilities';
 import {
   AlertTriangle,
   User,
-  GraduationCap,
   MapPin,
   Plus,
   Trash2,
@@ -16,6 +15,7 @@ import {
   Lock,
   Unlock,
 } from 'lucide-react';
+import { LessonArt } from './LessonArt';
 import type { TimetableEntry } from '@/types/timetable';
 
 export interface EntryDragData {
@@ -55,16 +55,16 @@ export function DraggableEntryCard({
   const accentColor = isConflictEntry ? '#FF3B30' : entry.subjectColor || '#007AFF';
   const roomLabel = entry.roomOverride?.trim() || '';
 
-  const cardStyle: React.CSSProperties = {
+  const subject = entry.subjectName || entry.subjectShortName || entry.subjectCode || 'ไม่ระบุวิชา';
+  const math = /คณิต|math|เรขาคณิต/i.test(subject) && !isConflictEntry;
+  const cardStyle: React.CSSProperties & { '--lesson': string } = {
+    '--lesson': math ? '#00ae97' : accentColor,
     ...(transform ? { transform: CSS.Translate.toString(transform) } : {}),
-    background: isConflictEntry
-      ? 'color-mix(in srgb, #FF3B30 14%, var(--ios-surface))'
-      : `color-mix(in srgb, ${accentColor} 13%, var(--ios-surface))`,
     borderColor: isConflictEntry
       ? 'rgba(255, 59, 48, 0.55)'
       : isSpotlit
         ? accentColor
-        : `color-mix(in srgb, ${accentColor} 28%, var(--ios-border))`,
+        : `color-mix(in srgb, ${math ? '#00ae97' : accentColor} 54%, transparent)`,
     ...(isSpotlit
       ? { boxShadow: `0 0 0 2px color-mix(in srgb, ${accentColor} 35%, transparent)` }
       : {}),
@@ -74,6 +74,8 @@ export function DraggableEntryCard({
     <div
       ref={setNodeRef}
       style={cardStyle}
+      data-math={math}
+      data-status={isConflictEntry ? 'conflict' : entry.isLocked ? 'locked' : copyMode ? 'copy' : undefined}
       {...listeners}
       {...attributes}
       onClick={(e) => {
@@ -83,7 +85,7 @@ export function DraggableEntryCard({
       title={
         copyMode
           ? 'โหมดคัดลอก: ลากไปวางอีกช่องเพื่อทำสำเนา'
-          : `${entry.subjectName}${entry.teacherName ? ` • ${entry.teacherName}` : ''}${entry.classroomName ? ` (${entry.classroomName})` : ''} — คลิกเพื่อแก้ไข หรือลากเพื่อย้าย`
+          : `${subject}${entry.subjectCode ? ' · '+entry.subjectCode : ''}${entry.teacherName ? ` • ${entry.teacherName}` : ''}${entry.classroomName ? ` (${entry.classroomName})` : ''} — คลิกเพื่อแก้ไข หรือลากเพื่อย้าย`
       }
       className={`lesson-card group/card relative flex h-full min-h-[72px] cursor-grab items-stretch gap-2 overflow-hidden rounded-[12px] border px-2.5 py-2 text-left transition-[opacity,box-shadow] duration-150 select-none active:cursor-grabbing ${
         isDragging
@@ -91,13 +93,6 @@ export function DraggableEntryCard({
           : 'hover:-translate-y-[1px] hover:shadow-md'
       } ${isDimmed ? 'opacity-20 grayscale-[40%]' : 'opacity-100'}`}
     >
-      {/* Crisp Apple-Calendar style Left Accent Bar */}
-      <div
-        className="w-[3.5px] shrink-0 rounded-full"
-        style={{ backgroundColor: accentColor }}
-      />
-
-      {/* Minimal Floating Top-Right Actions (only visible on hover, or when locked/conflict) */}
       <div className="lesson-tools no-print absolute right-1.5 top-1.5 z-10 flex items-center gap-0.5">
         {isConflictEntry ? (
           <span
@@ -171,85 +166,29 @@ export function DraggableEntryCard({
         )}
       </div>
 
-      {/* Main Readable Content */}
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
-        {/* Subject Title — Clear, Bold, Easy to Scan */}
-        <p
-          className={`line-clamp-2 text-[12.5px] font-bold leading-[1.3] tracking-[-0.01em] ${
-            entry.isLocked || isConflictEntry ? 'pr-6' : 'pr-1'
-          }`}
-          style={{ color: 'var(--ios-label)' }}
-        >
-          {entry.subjectName || entry.subjectShortName}
-        </p>
-
-        {/* Clean Single-Row Footer Metadata */}
-        <div className="flex items-center justify-between gap-1.5 text-[11px]">
-          {viewMode === 'classroom' && (
-            <>
-              <span
-                className="inline-flex min-w-0 items-center gap-1 font-medium"
-                style={{ color: 'var(--ios-label-2)' }}
-              >
-                <User className="h-3 w-3 shrink-0 opacity-80" style={{ color: accentColor }} />
-                <span className="truncate">{entry.teacherName}</span>
-              </span>
-              {roomLabel && (
-                <span
-                  className="shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
-                  style={{
-                    background: `color-mix(in srgb, ${accentColor} 18%, var(--ios-surface))`,
-                    color: `color-mix(in srgb, ${accentColor} 55%, var(--ios-label))`,
-                  }}
-                >
-                  {roomLabel}
-                </span>
-              )}
-            </>
+      <LessonArt subject={subject} />
+      <div className="lesson-content min-w-0 flex-1">
+        <p className="line-clamp-2">{subject}</p>
+        <div className="lesson-meta">
+          {viewMode !== 'classroom' && entry.classroomName && (
+            <span className="lesson-class">
+              <svg viewBox="0 0 24 20" fill="currentColor" aria-hidden="true">
+                <path d="M1 6L12 1L23 6L12 11Z M5 9.3L12 12.6L19 9.3V15Q12 20 5 15Z M21 7H22V12L23 15H20L21 12Z"/>
+              </svg>
+              <span className="truncate">{entry.classroomName}</span>
+            </span>
           )}
-
-          {viewMode === 'teacher' && (
-            <>
-              <span
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-bold"
-                style={{
-                  background: `color-mix(in srgb, ${accentColor} 18%, var(--ios-surface))`,
-                  color: `color-mix(in srgb, ${accentColor} 55%, var(--ios-label))`,
-                }}
-              >
-                <GraduationCap className="h-3 w-3 shrink-0" />
-                {entry.classroomName}
-              </span>
-              {roomLabel && (
-                <span
-                  className="flex min-w-0 items-center gap-0.5 truncate text-[10px] font-medium"
-                  style={{ color: 'var(--ios-label-2)' }}
-                >
-                  <MapPin className="h-2.5 w-2.5 shrink-0 opacity-70" />
-                  <span className="truncate">{roomLabel}</span>
-                </span>
-              )}
-            </>
+          {viewMode !== 'teacher' && entry.teacherName && (
+            <span title={entry.teacherName}>
+              <User size={12} aria-hidden="true" />
+              <span className="truncate">{entry.teacherName}</span>
+            </span>
           )}
-
-          {viewMode === 'all' && (
-            <div className="flex w-full items-center justify-between gap-1.5">
-              <span
-                className="shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold"
-                style={{
-                  background: `color-mix(in srgb, ${accentColor} 18%, var(--ios-surface))`,
-                  color: `color-mix(in srgb, ${accentColor} 55%, var(--ios-label))`,
-                }}
-              >
-                {entry.classroomName}
-              </span>
-              <span
-                className="truncate text-[10.5px] font-medium"
-                style={{ color: 'var(--ios-label-2)' }}
-              >
-                {entry.teacherName}
-              </span>
-            </div>
+          {viewMode !== 'all' && roomLabel && (
+            <span title={roomLabel}>
+              <MapPin size={12} aria-hidden="true" />
+              <span className="truncate">{roomLabel}</span>
+            </span>
           )}
         </div>
       </div>
