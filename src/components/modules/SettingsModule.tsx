@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Save, Upload, Trash2, ImageIcon, RotateCcw, AlertTriangle, ShieldAlert, Sliders } from 'lucide-react';
+import { AppearancePicker, type Appearance } from '@/components/ui/appearance';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,12 +12,14 @@ import { getDesktopAPI, unwrap } from '@/lib/api';
 import { THAI_DAYS, type AppSettings, type FactoryResetMode } from '@/types/timetable';
 
 interface SettingsModuleProps {
+  appearance: Appearance;
+  onAppearanceChange: (mode: Appearance) => void;
   settings: AppSettings;
   onRefresh: () => Promise<void>;
   onNotify: (msg: string, type?: 'success' | 'error') => void;
 }
 
-export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModuleProps) {
+export function SettingsModule({ appearance, onAppearanceChange, settings, onRefresh, onNotify }: SettingsModuleProps) {
   const [form, setForm] = useState<AppSettings>(settings);
   const [saving, setSaving] = useState(false);
   const [resetDialogMode, setResetDialogMode] = useState<FactoryResetMode | null>(null);
@@ -97,6 +100,13 @@ export function SettingsModule({ settings, onRefresh, onNotify }: SettingsModule
 
   return (
     <div className="space-y-4">
+    <Card>
+      <CardHeader>
+        <CardTitle>การแสดงผล</CardTitle>
+        <CardDescription>เปลี่ยนธีมได้ทันที โปรแกรมจะจำค่าบนเครื่องนี้ หากเลือกตามระบบ ธีมจะเปลี่ยนพร้อม Windows</CardDescription>
+      </CardHeader>
+      <CardContent><AppearancePicker value={appearance} onChange={onAppearanceChange} /></CardContent>
+    </Card>
     <form data-layout="profile" onSubmit={handleSave} className="space-y-4">
       <Card>
         <CardHeader>

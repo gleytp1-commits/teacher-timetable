@@ -1,5 +1,7 @@
 import type { ChangelogEntry } from '@/types/timetable';
 export const history: ChangelogEntry[] = [
+  { version: '2.0.2', build: 202, release_date: '2026-12-23',
+    changes: ['เลือกโหมดสว่าง มืด หรือตาม Windows จากแถบเครื่องมือและหน้าตั้งค่า','จำธีมเมื่อเปิดใหม่และปรับสีตามระบบแบบเรียลไทม์'] },
   { version: '2.0.1', build: 201, release_date: '2026-12-22',
     changes: ['ปรับธีม macOS ทั้งโหมดสว่างและมืด เพิ่ม Ctrl+K เพื่อค้นหาเมนู','ตรวจลายเซ็นและเวอร์ชันก่อนติดตั้งอัปเดตจาก GitHub'] },
   { version: '2.0.0', build: 200, release_date: '2026-12-19',

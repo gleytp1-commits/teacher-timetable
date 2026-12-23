@@ -35,8 +35,7 @@ import {
   ChevronDown,
   Minus,
   X,
-  Sun,
-  Moon,
+
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -71,6 +70,7 @@ import { TimeSlotsModule } from '@/components/modules/TimeSlotsModule';
 import { AcademicYearsModule } from '@/components/modules/AcademicYearsModule';
 import { WorkloadReportModule } from '@/components/modules/WorkloadReportModule';
 import { BackupRestoreModule } from '@/components/modules/BackupRestoreModule';
+import { AppearancePicker, useAppearance } from '@/components/ui/appearance';
 import { SettingsModule } from '@/components/modules/SettingsModule';
 import { UpdateModule } from '@/components/modules/UpdateModule';
 
@@ -202,7 +202,7 @@ function TeacherTimetableApp() {
   const [sidebarWidth, setSidebarWidth] = useState(240);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [inspectorWidth, setInspectorWidth] = useState(330);
-  const [themeMode, setThemeMode] = useState<'dark' | 'light'>('light');
+  const { preference, mode: themeMode, change: changeTheme } = useAppearance();
   const [loading, setLoading] = useState(true);
   const [appVersion, setAppVersion] = useState('');
   const [dbPath, setDbPath] = useState('');
@@ -292,43 +292,10 @@ function TeacherTimetableApp() {
     try {
       const saved = window.localStorage.getItem('teacher-timetable:sidebar-collapsed');
       if (saved === 'true') setSidebarCollapsed(true);
-      const savedTheme = window.localStorage.getItem('teacher-timetable:theme');
-      if (savedTheme === 'light' || savedTheme === 'dark') {
-        setThemeMode(savedTheme);
-      } else if (matchMedia('(prefers-color-scheme: dark)').matches) setThemeMode('dark');
     } catch {
       // ignore storage errors
     }
   }, []);
-
-  React.useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.classList.remove('ios-dark', 'ios-light', 'dev-dark', 'dev-light', 'dark');
-    if (themeMode === 'dark') {
-      root.classList.add('ios-dark', 'dark');
-    } else {
-      root.classList.add('ios-light');
-    }
-  }, [themeMode]);
-
-  const toggleThemeMode = useCallback(() => {
-    if (!reduced && document.startViewTransition) {
-      document.startViewTransition(() => {
-        flushSync(() => switchTheme());
-      });
-    } else switchTheme();
-    function switchTheme() {
-    setThemeMode((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      try {
-        window.localStorage.setItem('teacher-timetable:theme', next);
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-    }
-  }, [reduced]);
 
   const toggleSidebar = useCallback(() => {
     setSidebarCollapsed((prev) => {
@@ -788,9 +755,7 @@ function TeacherTimetableApp() {
           </div>
           <div className="titlebar-no-drag flex items-center gap-2 text-xs text-[var(--ios-label-2)]">
             <div className="mac-tools">
-              <button onClick={toggleThemeMode} title={themeMode === 'dark' ? 'โหมดสว่าง' : 'โหมดมืด'}>
-                {themeMode === 'dark' ? <Sun /> : <Moon />}
-              </button>
+              <AppearancePicker compact value={preference} onChange={changeTheme} />
               <button onClick={() => setInspectorOpen(v => !v)} aria-pressed={inspectorOpen}
                 title={inspectorOpen ? 'ซ่อนรายละเอียด' : 'เปิดรายละเอียด'}>
                 <PanelRightOpen />
@@ -1074,7 +1039,7 @@ function TeacherTimetableApp() {
               )}
 
               {activeTab === 'settings' && (
-                <SettingsModule settings={settings} onRefresh={loadAllData} onNotify={notify} />
+                <SettingsModule appearance={preference} onAppearanceChange={changeTheme} settings={settings} onRefresh={loadAllData} onNotify={notify} />
               )}
 
               {activeTab === 'updates' && (

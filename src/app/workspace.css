@@ -279,3 +279,30 @@ html.ios-dark {
   .week-fill {transform-origin:left;animation:grow-week .55s ease-out;}
   @keyframes grow-week {from {transform:scaleX(0)}}
 }
+
+@media screen {
+  .appearance-bar {display:flex;gap:2px;background:var(--ios-surface-3);padding:3px;border-radius:10px;margin-right:6px;}
+  .appearance-bar button {width:31px;height:26px;color:var(--ios-label-2);}
+  .appearance-bar button[aria-pressed=true] {background:var(--field);box-shadow:0 1px 3px #0002;color:var(--ios-blue);}
+  .appearance-options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;max-width:600px;}
+  .theme-label {display:flex;gap:6px;align-items:center;justify-content:center;font-size:14px;}
+  .appearance-options button {display:grid;gap:10px;border-radius:10px;}
+  .appearance-options [aria-pressed=true] {color:var(--ios-blue);font-weight:600;}
+  .theme-sample {display:grid;grid-template-columns:30% 1fr;grid-template-rows:24% 1fr;gap:1px;background:#8a92a340;border:1px solid var(--ios-border);border-radius:10px;overflow:hidden;height:90px;}
+  .theme-sample i:first-child {grid-row:span 2;background:linear-gradient(#007aff,#007aff) center 34% / 80% 10px no-repeat,#d7e3f4;}
+  .theme-sample i:nth-child(2) {background:#edf2fa;}
+  .theme-sample i:last-child {background:repeating-linear-gradient(#cfd9e7 0 5px,transparent 5px 14px) center / 76% 34px no-repeat,white;}
+  [data-appearance-option=dark] .theme-sample {filter:invert(1) hue-rotate(180deg);}
+  [data-appearance-option=system] .theme-sample {position:relative;}
+  [data-appearance-option=system] .theme-sample::after {content:'';position:absolute;inset:0 0 0 50%;backdrop-filter:invert(1) hue-rotate(180deg);}
+  .appearance-options [aria-pressed=true] .theme-sample {outline:3px solid #1684ff;outline-offset:2px;}
+  .appearance-options button:hover .theme-sample {border-color:var(--ios-blue);}
+  html.ios-dark .app-shell .switch-thumb {background-color:white !important;}
+  html.ios-dark .workspace input::placeholder,html.ios-dark .ios-sheet input::placeholder {color:var(--ios-label-3);}
+  html.ios-dark .workspace :is(.bg-violet-50,.bg-indigo-50,.bg-purple-50) {background-color:#433366;}
+  html.ios-dark .workspace :is(.text-violet-800,.text-indigo-800,.text-purple-800) {color:#d6c7ff;}
+  html.ios-dark .workspace :is(.text-rose-600,.text-red-600) {color:#ff8b89;}
+  @media (prefers-reduced-motion:no-preference) {
+    .app-shell,.workspace-top,.school-nav,.ios-card,.ios-sheet {transition:background-color .16s,color .16s,border-color .16s;}
+  }
+}

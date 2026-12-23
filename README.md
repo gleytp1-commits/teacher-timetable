@@ -1,4 +1,4 @@
-# Teacher Timetable 2.0.1
+# Teacher Timetable 2.0.2
 
 โปรแกรม Windows x64 สำหรับจัดตารางสอนแบบออฟไลน์ ใช้ Tauri 2 และ WebView2
 

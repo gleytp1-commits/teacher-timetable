@@ -13,7 +13,20 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th">
+    <html lang="th" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `
+          (() => {
+            const root = document.documentElement;
+            let choice;
+            try { choice = localStorage.getItem('teacher-timetable:theme'); } catch {}
+            if (choice !== 'light' && choice !== 'dark') choice = 'system';
+            root.dataset.appearance = choice;
+            const dark = choice === 'dark' || (choice === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+            root.className = dark ? 'ios-dark dark' : 'ios-light';
+          })();
+        ` }} />
+      </head>
       <body className="min-h-screen overflow-x-hidden">{children}</body>
     </html>
   );

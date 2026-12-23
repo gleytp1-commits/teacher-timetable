@@ -174,6 +174,17 @@ async function smokeCheck(api:DesktopAPI){
   for(let i=0;i<100 && !document.querySelector('.workspace-top');i++) await new Promise(resolve=>setTimeout(resolve,100));
   const header=document.querySelector('.workspace-top');
   if(!header || getComputedStyle(header).display!=='flex') throw Error('UI: '+document.body.innerText.slice(0,300));
+  const root=document.documentElement;
+  root.dataset.smoke='true';
+  for(const choice of ['light','dark','system']){
+    const option=document.querySelector<HTMLButtonElement>('.appearance-bar [data-appearance-option="'+choice+'"]');
+    if(!option) throw Error('Missing theme option '+choice);
+    option.click();
+    await new Promise(resolve=>setTimeout(resolve,250));
+    const dark=choice==='dark' || (choice==='system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    if(option.getAttribute('aria-pressed')!=='true' || getComputedStyle(root).colorScheme!==(dark?'dark':'light') ||
+       getComputedStyle(root).getPropertyValue('--ios-bg').trim().toLowerCase()!==(dark?'#1c1c1e':'#f5f5f7')) throw Error('Theme switch failed: '+choice);
+  }
   const controls=document.querySelectorAll('.traffic button');
   if(controls.length!==3 || getComputedStyle(controls[0],'::before').width!=='13px') throw Error('Missing macOS window controls');
   window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyK',ctrlKey:true}));
